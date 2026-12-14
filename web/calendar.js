@@ -18,7 +18,7 @@ function calendarItems(){
   const scheduled=q.time&&when(q.time)
   const t=q.stage===3?(q.publishedAt||remote?.at||scheduled):scheduled
   if(!t||!Number.isFinite(+t))continue
-  const state=q.stage===3?'published':q.stage===2?(q.remote?'scheduled':t<Date.now()-300000?'overdue':q.owner?'authorized':'planned'):'draft'
+  const state=q.stage===3?'published':[2,4].includes(q.stage)?(q.remote?'scheduled':t<Date.now()-300000?'overdue':q.owner?'authorized':'planned'):'draft'
   if(q.remote)seen.add(q.n+'-'+q.remote)
   items.push({id:q.id,t:+t,text:q.caption||byId(q.asset)?.name||types[q.type],n:q.n,type:types[q.type],state,thumb:byId(q.asset),note:q.note})
  }
@@ -38,7 +38,7 @@ function switchPeriod(mode){
  if(!calAnchor)calAnchor=datesBR.today()
  calendarPage()
 }
-function calendarPage(){
+function gridPage(){
  const d=datesBR,today=d.today(),week=calMode==='week'
  if(!calAnchor)calAnchor=today
  const first=week?d.week(calAnchor):d.start(calAnchor),last=week?d.add(first,6):d.add(d.month(first,1),-1)
@@ -57,7 +57,7 @@ function calendarPage(){
   grid+='<button aria-label="'+esc(label)+', '+(events.length?events.length+' na agenda':past?'sem registros':'livre')+'" class="calDay '+(isToday?'today ':'')+(past?'past ':'')+(events.length?'taken':'')+'" onclick="openDate(\''+k+'\')"><span class="dayLine"><strong>'+day+'</strong>'+(isToday?'<em>Hoje</em>':'')+'</span>'+detail+(events.length?'<span class="tinyCount">'+events.length+'</span>':'')+'</button>'
   if(events.length||week)list+='<div class="agendaDay"><button class="dayButton" onclick="openDate(\''+k+'\')"><b>'+d.format(k,{day:'2-digit',month:'short'})+'</b><span>'+(isToday?'Hoje':d.format(k,{weekday:'long'}))+'</span></button><div>'+(events.length?events.map(eventRow).join(''):past?'<span class="blankDay">Sem registros</span>':btn('Livre · criar publicação',"newAt('"+k+"')",'plus','link'))+'</div></div>'
  }
- main.innerHTML=heading('Cronograma','Horário de Brasília',btn('Nova publicação',"newAt('"+(calAnchor<today?today:calAnchor)+"')",'plus','primary'))+tabs()+
+ main.innerHTML=calHeading()+
  '<article class="calendar"><div class="calTools"><div class="row"><button aria-label="Período anterior" onclick="moveCalendar(-1)">'+icon('chevron-left')+'</button><h2 aria-live="polite">'+period+'</h2><button aria-label="Próximo período" onclick="moveCalendar(1)">'+icon('chevron-right')+'</button></div><div class="row">'+btn('Hoje','moveCalendar(0)')+'<div class="mode"><button aria-pressed="'+week+'" onclick="switchPeriod(\'week\')">Semana</button><button aria-pressed="'+(!week)+'" onclick="switchPeriod(\'month\')">Mês</button></div></div></div>'+
  '<div class="calLegend"><span class="draft">Rascunho</span><span class="planned">Planejado</span><span class="scheduled">Agendado</span><span class="published">Publicado</span><span class="overdue">Reprogramar</span></div>'+
  '<div class="calGrid '+(week?'week':'')+'">'+calDays.map(s=>'<span class="weekday">'+s+'</span>').join('')+grid+'</div></article>'+
@@ -85,4 +85,31 @@ function newAt(k){
  if(k<now.slice(0,10))return toast('Escolha um dia com pelo menos dois minutos disponíveis.')
  const time=k===now.slice(0,10)&&now.slice(11)>'12:00'?now.slice(11):'12:00'
  reset();draft={time:k+'T'+time};calAnchor=k;go(1)
+}
+
+let scheduleMode='next'
+function calHeading(){
+ return heading('Cronograma','Horário de Brasília','<div class="segmented">'+['Próximos','Publicados','Calendário'].map((v,i)=>btn(v,'scheduleView('+i+')',['list-video','circle-check','calendar-days'][i],scheduleMode===['next','past','grid'][i]?'current':'')).join('')+'</div>')
+}
+function scheduleView(i){scheduleMode=['next','past','grid'][i];calendarPage()}
+function calendarPage(){
+ if(scheduleMode==='grid')return gridPage()
+ agendaItems=calendarItems()
+ const history=scheduleMode==='past',items=agendaItems.filter(e=>history?e.state==='published':e.state!=='published'&&e.t>=Date.now()-300000)
+ if(history)items.reverse()
+ const missed=history?[]:agendaItems.filter(e=>e.state!=='published'&&e.t<Date.now()-300000).reverse()
+ function feed(rows){
+ return [...new Set(rows.map(x=>x.key))].map(k=>{
+ let day=datesBR.format(k,{weekday:'long'}),label=k===datesBR.today()?'Hoje':k===datesBR.add(datesBR.today(),1)?'Amanhã':day[0].toUpperCase()+day.slice(1)
+ return '<div class="feed-day"><div class="day-label"><strong>'+label+'</strong><span>'+datesBR.format(k,{day:'2-digit',month:'long',year:'numeric'})+'</span></div><div class="sequence">'+rows.filter(x=>x.key===k).map(e=>{
+ let a=e.thumb
+ return '<article class="scheduled"><div class="moment"><time>'+e.clock+'</time><span class="stateBadge '+e.state+'">'+stateNames[e.state]+'</span></div><div class="post-visual">'+(a?media(a,true):empty('Sem mídia','image'))+'</div><div class="post-description"><div class="row">'+icon(net[e.n].toLowerCase())+net[e.n]+' · '+esc(e.type)+'</div><p>'+esc(e.text)+'</p><div class="row between wrap"><span class="muted">'+esc(e.note||'')+'</span>'+btn('Detalhes','eventDetails('+e.idx+')','eye','link')+'</div></div></article>'
+ }).join('')+'</div></div>'
+ }).join('')
+ }
+ main.innerHTML=calHeading()+(items.length?feed(items):'<article class="emptyFeed">'+icon(history?'files':'calendar-clock')+'<h2>'+(history?'Nenhum post publicado':'Nenhum post previsto')+'</h2><p>'+(history?'Os posts sincronizados aparecem aqui.':'Escolha um dia livre no calendário ou agende pelo editor.')+'</p>'+(history?'':btn('Ver dias livres','scheduleView(2)','calendar-days'))+'</article>')+(missed.length?'<details class="missed"><summary>Datas passadas sem publicação ('+missed.length+')</summary>'+feed(missed)+'</details>':'')
+}
+function eventDetails(i){
+ const e=agendaItems[i];if(!e)return
+ show(net[e.n]+' · '+esc(e.type),'<p>'+br(e.t)+' · '+stateNames[e.state]+'</p><div class="previewBox">'+media(e.thumb,true)+'<p>'+esc(e.text)+'</p></div>'+(e.id&&job(e.id)?.stage<3&&!job(e.id)?.remote?btn('Editar publicação','openEvent('+i+')','pencil','primary'):''))
 }

@@ -1,6 +1,6 @@
 const folders=['Aplicações','Logo','Manual da marca','Papelaria','Redes sociais'],sub=[['Papéis de parede','Aplicações gerais','Texturas'],[],[],['Camiseta','Cartão de visita','Crachá'],[]],symbols=['wallpaper','swatch-book','book-open','shirt','instagram'],types=['Imagem','Reel','Vídeo','Story'],typeIcon=['image','clapperboard','video','circle-play'],pages=['Dashboard','Nova publicação','Fila de publicação','Biblioteca','Identidade visual',...folders,'Cronograma'],pageIcons=['layout-dashboard','plus','list-ordered','images','grid-2x2',...symbols,'calendar-days'],art=nav.innerHTML
 let data={assets:[],queue:[],colors:['#071632','#142E50','#5085AE','#FF8027','#FFB673','#FFFFFF'],guide:''},rev='',ready=false,connected=false,stamp='',folder='',subdir='',editing=null,chosen=null,busy=false
-const btn=(t,f,i='',c='')=>'<button class="'+c+'" onclick="'+f+'">'+(i?icon(i):'')+t+'</button>',close=()=>modal.close(),uid=()=>crypto.randomUUID(),byId=id=>data.assets.find(a=>a.id===id),job=id=>data.queue.find(q=>q.id===id),statusLabel=()=>connected?(account?.name||'Rision Solar')+' · Atualizado às '+stamp+sourceWarning:'Dados de exemplo · Instagram e Facebook'+(account?sourceWarning:''),select=(id,values,v)=>'<select id="'+id+'">'+values.map((s,i)=>'<option value="'+i+'" '+(v===i?'selected':'')+'>'+s+'</option>').join('')+'</select>',empty=(t,i='folder-open')=>'<div class="empty">'+icon(i)+t+'</div>',br=t=>new Date(t).toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}),local=t=>new Date(+new Date(t)-10800000).toISOString().slice(0,16),when=s=>Date.parse(s+'-03:00')
+const btn=(t,f,i='',c='')=>'<button class="'+c+'" onclick="'+f+'">'+(i?icon(i):'')+t+'</button>',close=()=>modal.close(),uid=()=>crypto.randomUUID(),byId=id=>data.assets.find(a=>a.id===id),job=id=>data.queue.find(q=>q.id===id),statusLabel=()=>connected?(account?.name||'Rision Solar')+' · Atualizado às '+stamp+sourceWarning:(account?'Sincronizando'+sourceWarning:'Instagram e Facebook · Sem sincronização'),select=(id,values,v)=>'<select id="'+id+'">'+values.map((s,i)=>'<option value="'+i+'" '+(v===i?'selected':'')+'>'+s+'</option>').join('')+'</select>',empty=(t,i='folder-open')=>'<div class="empty">'+icon(i)+t+'</div>',br=t=>new Date(t).toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}),local=t=>new Date(+new Date(t)-10800000).toISOString().slice(0,16),when=s=>Date.parse(s+'-03:00')
 function tick(){$('#time').textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Recife'})}tick();setInterval(tick,15000)
 modal.onclose=()=>document.body.append($('#toast'))
 function toggleMenu(){document.body.classList.toggle(innerWidth>930?'v17-collapsed':'open')}
@@ -16,34 +16,34 @@ document.addEventListener('click',e=>{if(!e.target.closest('#side,#menu'))docume
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('open')})
 window.addEventListener('resize',()=>{if(innerWidth<=930)document.body.classList.remove('v17-collapsed');else document.body.classList.remove('open')})
 function menu(){
- nav.innerHTML=[0,1,3,2].map(i=>{let s=['Visão geral','Publicações','Identidade visual','Cronograma'][i],active=i===0?page===0:i===1?page>0&&page<4:i===3?page===10:page>=4&&page<10;return '<details class="v16-navbox" '+(active?'open':'')+'><summary title="'+s+'" onclick="navAction(event,'+i+')"><span class="sv410-group-icon">'+icon(['layout-dashboard','send','palette','calendar-days'][i])+'</span><span class="sv410-group-label">'+s+'</span>'+(i&&i!==3?'<span class="sv410-group-chevron">'+icon('chevron-right')+'</span>':'')+'</summary>'+(i&&i!==3?'<div class="v16-navlinks">'+(i===1?[2,1,3]:[4,5,6,7,8,9]).map(j=>btn(j===4?'Visão da marca':pages[j],'go('+j+')',pageIcons[j],'nav-item '+(page===j?'selected':''))).join('')+'</div>':'')+'</details>'}).join('')+art
+ nav.innerHTML=[0,1,3,2].map(i=>{let s=['Visão geral','Publicações','Identidade visual','Cronograma'][i],active=i===0?page===0:i===1?page>0&&page<4:i===3?page===10:(page>=4&&page<10)||page===11;return '<details class="v16-navbox" '+(active?'open':'')+'><summary title="'+s+'" onclick="navAction(event,'+i+')"><span class="sv410-group-icon">'+icon(['layout-dashboard','send','palette','calendar-days'][i])+'</span><span class="sv410-group-label">'+s+'</span>'+(i&&i!==3?'<span class="sv410-group-chevron">'+icon('chevron-right')+'</span>':'')+'</summary>'+(i&&i!==3?'<div class="v16-navlinks">'+(i===1?[2,1,3]:[4,5,6,7,8,9]).map(j=>btn(j===4?'Visão da marca':pages[j],'go('+j+')',pageIcons[j],'nav-item '+(page===j?'selected':''))).join('')+(i===2?folderMenu():'')+'</div>':'')+'</details>'}).join('')+art
  $('#count').textContent=data.queue.filter(q=>q.stage!==3).length||''
 }
-function go(n=0,dir=''){if(modal.open)close();page=n;folder=folders[n-5]||'';subdir=dir;document.body.classList.remove('open');if(innerWidth<=930)document.body.classList.remove('v17-collapsed');menu();main.oninput=null;if(!n)dashboard();else if(n===1)editor();else if(n===2)board();else if(n===3)library();else if(n===10)calendarPage();else brand();window.scrollTo(0,0)}
+function go(n=0,dir=''){if(modal.open)close();page=n;folder=n===11?dir:folders[n-5]||'';subdir=dir;document.body.classList.remove('open');if(innerWidth<=930)document.body.classList.remove('v17-collapsed');menu();main.oninput=null;if(!n)dashboard();else if(n===1)editor();else if(n===2)board();else if(n===3)library();else if(n===10)calendarPage();else if(n===11){folder=dir;subdir='';brand()}else brand();window.scrollTo(0,0)}
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();searchBox()}})
-function searchBox(){show('Buscar','<br><input id="query" placeholder="Página, arquivo ou legenda"><div id="hits"></div>');let input=$('#query');input.oninput=()=>{$('#hits').innerHTML=[...pages.map((s,i)=>[s,'go('+i+')',pageIcons[i]]),...data.assets.map(a=>[a.name,"view('"+a.id+"')",'files']),...data.queue.map(q=>[q.caption||types[q.type],"edit('"+q.id+"')",'calendar-days'])].filter(([s])=>s.toLowerCase().includes(input.value.toLowerCase())).slice(0,15).map(([s,f,i])=>btn(esc(s.slice(0,44)),f,i,'wide')).join('')||empty('Nenhum resultado','search')};input.oninput();input.focus()}
+function searchBox(){show('Buscar','<br><input id="query" placeholder="Arquivo ou legenda"><div id="hits"></div>');let input=$('#query');input.oninput=()=>{$('#hits').innerHTML=[...data.assets.map(a=>[a.name,"view('"+a.id+"')",'files']),...data.queue.map(q=>[q.caption||types[q.type],"edit('"+q.id+"')",'calendar-days'])].filter(([s])=>s.toLowerCase().includes(input.value.toLowerCase())).slice(0,15).map(([s,f,i])=>btn(esc(s.slice(0,44)),f,i,'wide')).join('')||empty('Nenhum resultado','search')};input.oninput();input.focus()}
 async function request(path,opts={}){let r=await fetch('/api/'+path,{...opts,headers:{'X-Rision':'1',...(path.startsWith('supabase/')?{}:{'X-Rision-Workspace':cloudUser||'legacy'}),...opts.headers}});if(!r.ok)throw Error((await r.json()).error||'Não foi possível concluir.');return r.json()}
 let saved=''
 async function persist(){try{if(!ready)throw Error('Armazenamento indisponível. Recarregue a página.');let body=JSON.stringify(data),r=await request('state',{method:'PUT',body,headers:{version:rev}});rev=r.version;saved=body;menu();return true}catch(e){if(saved)data=JSON.parse(saved);toast(e.message);return false}}
-function tabs(){return '<div class="tabs">'+[2,10,1,3].map(n=>btn(pages[n],'go('+n+')',pageIcons[n],page===n?'on':'')).join('')+'</div>'}
+
 function media(a,play=false){if(!a)return '';let url=esc(a.url);if(a.kind.startsWith('video/'))return '<video '+(play?'controls':'muted preload="metadata"')+' playsinline src="'+url+'#t=0.1"></video>';if(/^image\/(jpeg|png|webp|avif|gif)$/.test(a.kind))return '<img loading="lazy" alt="'+esc(a.name)+'" src="'+url+'">';return '<div class="media">'+icon('file-text')+'</div>'}
 const visual=a=>/^(image\/(jpeg|png|webp|avif|gif)|video\/(mp4|webm|quicktime))$/.test(a.kind)
 function gallery(items,pick=false){return items.length?'<div class="gallery">'+items.map(a=>'<div class="file"><button style="width:100%;display:block;padding:0;border:0;text-align:left" onclick="'+(pick?'choose':'view')+'(\''+a.id+'\')">'+media(a)+'<span class="caption">'+esc(a.name)+'</span></button>'+(pick?'':'<div class="actions"><a download="'+esc(a.name)+'" href="'+esc(a.url)+'">Baixar</a>'+(visual(a)?btn('Usar',"choose('"+a.id+"')",'send'):'')+'</div>')+'</div>').join('')+'</div>':empty('Nenhum arquivo nesta pasta')}
-function view(id){let a=byId(id);show('Arquivo','<div class="previewBox">'+media(a,true)+'</div><p style="overflow-wrap:anywhere">'+esc(a.name)+'</p><div class="actions"><a href="'+esc(a.url)+'" download="'+esc(a.name)+'">Baixar</a>'+btn('Copiar link',"copyLink('"+id+"')",'copy')+btn('Excluir',"erase('"+id+"')",'trash-2')+'</div><p>O link exige acesso privado. Para usar no Canva, baixe o arquivo e importe em <a href="https://www.canva.com/" target="_blank" rel="noopener">Canva</a>.</p>')}
+function view(id){let a=byId(id);show('Arquivo','<div class="previewBox">'+media(a,true)+'</div><p style="overflow-wrap:anywhere">'+esc(a.name)+'</p><div class="actions"><a href="'+esc(a.url)+'" download="'+esc(a.name)+'">Baixar</a>'+btn('Copiar link',"copyLink('"+id+"')",'copy')+(a.kind.startsWith('image/')?btn('Enviar ao Canva',"toCanva('"+id+"')",'image'):'')+btn('Excluir',"erase('"+id+"')",'trash-2')+'</div><p>Link privado · Abrir o <a href="https://www.canva.com/" target="_blank" rel="noopener">Canva</a>.</p>')}
 async function copyLink(id){try{await navigator.clipboard.writeText(location.origin+byId(id).url);toast('Link privado copiado')}catch{toast('Cópia indisponível no navegador.')}}
-async function erase(id){if(data.queue.some(q=>q.asset===id))return toast('Arquivo em uso na fila.');if(!confirm('Excluir o arquivo?'))return;let a=byId(id);data.assets=data.assets.filter(x=>x!==a);if(await persist()){if(chosen===id)chosen=null;go(page,subdir);await request(a.url.slice(5),{method:'DELETE'})}}
+async function erase(id){if(data.queue.some(q=>q.asset===id))return toast('Arquivo em uso na fila.');if(!confirm('Excluir o arquivo?'))return;let a=byId(id);data.assets=data.assets.filter(x=>x!==a);if(await persist()){if(chosen===id)chosen=null;go(page,page===11?folder:subdir);await request(a.url.slice(5),{method:'DELETE'})}}
 async function upload(pick=false){
  let input=document.createElement('input');input.type='file';input.multiple=!pick;if(pick||page<=3)input.accept='image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm'
  let cat=page>=5?folder:'Posts',dir=subdir
  input.onchange=async()=>{if(!input.files.length)return
- try{let last;for(let f of input.files){if(f.size>90000000||!f.size)throw Error('Use um arquivo de até 90 MB.');toast('Enviando '+f.name);let {url}=await request('upload',{method:'POST',body:f});last=uid();data.assets.unshift({url,id:last,kind:f.type,name:f.name,cat,dir});if(!await persist())return}toast('Arquivos salvos');if(pick)choose(last);else go(page,dir)}catch(e){toast(e.message)}};input.click()}
-function library(){main.innerHTML=heading('Biblioteca','Imagens e vídeos dos posts.',btn('Enviar arquivos','upload()','upload','primary'))+tabs()+gallery(data.assets.filter(a=>a.cat==='Posts'))}
+ try{let last;for(let f of input.files){if(f.size>90000000||!f.size)throw Error('Use um arquivo de até 90 MB.');toast('Enviando '+f.name);let {url}=await request('upload',{method:'POST',body:f});last=uid();data.assets.unshift({url,id:last,kind:f.type,name:f.name,cat,dir});if(!await persist())return}toast('Arquivos salvos');if(pick)choose(last);else go(page,page===11?cat:dir)}catch(e){toast(e.message)}};input.click()}
+function library(){main.innerHTML=heading('Biblioteca','Imagens e vídeos dos posts.',btn('Enviar arquivos','upload()','upload','primary'))+gallery(data.assets.filter(a=>a.cat==='Posts'))}
 function choose(id){if(page===1)readDraft();if(chosen!==id&&draft.caption&&draft.caption===autoText)draft.caption='';chosen=id;if(page!==1){draft={};editing=null}if(draft.type!==3)draft.type=byId(id).kind.startsWith('video')?(draft.type===2?2:1):0;go(1)}
 function picker(){show('Escolher mídia','<br>'+btn('Enviar do dispositivo','upload(true)','upload','primary')+gallery(data.assets.filter(visual),true))}
 function tile(t,i,fn,items){let cover=items.find(visual);return '<button class="block" onclick="'+fn+'">'+(cover?'<div class="cover real">'+media(cover)+'</div>':'<div class="cover">'+icon(i)+'</div>')+'<span class="caption">'+t+'<small>'+items.length+' arquivo'+(items.length===1?'':'s')+'</small></span></button>'}
 function brand(){
- if(page===4){main.innerHTML=heading('Identidade visual','Rision Solar')+'<article><div class="row between"><h2>Paleta de cores</h2>'+btn('Nova cor','addColor()','plus','link')+'</div><div class="swatches">'+data.colors.map((c,i)=>'<div><input type="color" aria-label="Editar cor" value="'+c+'" onchange="color('+i+',this.value)"><div class="row">'+btn(c.toUpperCase(),'copyColor('+i+')','copy')+btn('','color('+i+')','x')+'</div></div>').join('')+'</div></article><br><h2>Materiais da marca</h2><div class="gallery brand">'+folders.map((s,i)=>tile(s,symbols[i],'go('+(5+i)+')',data.assets.filter(a=>a.cat===s))).join('')+'</div><article><details><summary>Orientações da marca</summary><textarea id="guide" placeholder="Tipografia e tom de voz">'+esc(data.guide)+'</textarea>'+btn('Salvar',"saveGuide()",'check')+'</details></article>';return}
- let a=data.assets.filter(a=>a.cat===folder);main.innerHTML=heading(subdir||folder,'Identidade visual'+(subdir?' / '+folder:''),btn('Pastas',subdir?'go('+page+')':'go(4)','folders')+btn('Adicionar','upload()','plus','primary'))+(!subdir&&sub[page-5].length?'<div class="gallery">'+sub[page-5].map((s,i)=>tile(s,(page===5?['monitor','layers-3','wallpaper']:['shirt','credit-card','id-card'])[i],"go("+page+",'"+s+"')",a.filter(x=>x.dir===s))).join('')+'</div>':'')+gallery(a.filter(x=>x.dir===subdir))}
+ if(page===4){main.innerHTML=heading('Identidade visual','Rision Solar',btn('Exportar','exportDialog()','cloud-download')+btn('Nova pasta','addFolder()','folder-plus','primary'))+'<article><div class="row between"><h2>Paleta de cores</h2>'+btn('Nova cor','addColor()','plus','link')+'</div><div class="swatches">'+data.colors.map((c,i)=>'<div><input type="color" aria-label="Editar cor" value="'+c+'" onchange="color('+i+',this.value)"><div class="row">'+btn(c.toUpperCase(),'copyColor('+i+')','copy')+btn('','color('+i+')','x')+'</div></div>').join('')+'</div></article><br><h2>Materiais da marca</h2><div class="gallery brand">'+folders.map((s,i)=>tile(s,symbols[i],'go('+(5+i)+')',data.assets.filter(a=>a.cat===s))).join('')+extraTiles()+'</div><article><details><summary>Orientações da marca</summary><textarea id="guide" placeholder="Tipografia e tom de voz">'+esc(data.guide)+'</textarea>'+btn('Salvar',"saveGuide()",'check')+'</details></article>';return}
+ let a=data.assets.filter(a=>a.cat===folder);main.innerHTML=heading(esc(subdir||folder),'Identidade visual'+(subdir?' / '+folder:''),btn('Adicionar','upload()','plus','primary'))+(!subdir&&sub[page-5]?.length?'<div class="gallery">'+sub[page-5].map((s,i)=>tile(s,(page===5?['monitor','layers-3','wallpaper']:['shirt','credit-card','id-card'])[i],"go("+page+",'"+s+"')",a.filter(x=>x.dir===s))).join('')+'</div>':'')+gallery(a.filter(x=>x.dir===subdir))}
 async function saveGuide(){data.guide=$('#guide').value;if(await persist())toast('Orientações salvas')}
 async function color(i,v){if(v)data.colors[i]=v;else if(confirm('Excluir esta cor?'))data.colors.splice(i,1);await persist();brand()}
 function addColor(){color(data.colors.length,'#ff8833')}
@@ -52,11 +52,11 @@ let draft={}
 chosen=draft.asset;editing=draft.id
 function readDraft(){if(!$('#caption'))return;draft={asset:chosen,id:editing,n:+$('#network').value,type:+$('#format').value,caption:$('#caption').value,time:$('#when')?.value||''};localStorage.setItem(workKey('composer'),JSON.stringify(draft))}
 function reset(){draft={};editing=chosen=null;localStorage.removeItem(workKey('composer'))}
-function edit(id){let q=job(id);if(!q)return;if(q.stage>=3||q.remote)return show(q.stage===2?'Agendado na rede':'Publicação','<p>'+esc(q.caption)+'</p><p>'+esc(q.note||'')+'</p>'+btn('Duplicar',"duplicate('"+id+"')",'copy'));draft={...q};editing=id;chosen=q.asset;go(1)}
+function edit(id){let q=job(id);if(!q)return;if(q.stage>=3||q.remote||q.container&&q.stage===2)return show(q.stage===2?'Agendado na rede':'Publicação','<p>'+esc(q.caption)+'</p><p>'+esc(q.note||'')+'</p>'+btn('Duplicar',"duplicate('"+id+"')",'copy'));draft={...q};editing=id;chosen=q.asset;go(1)}
 function duplicate(id){draft={...job(id),time:''};editing=null;chosen=draft.asset;go(1)}
 function editor(){
  let a=byId(chosen),scheduled=!!draft.time
- main.innerHTML=heading(editing?'Editar publicação':'Nova publicação','Rision Solar',btn('Limpar','reset();editor()','x'))+tabs()+
+ main.innerHTML=heading(editing?'Editar publicação':'Nova publicação','Rision Solar',btn('Limpar','reset();editor()','x'))+
  '<div class="grid composer"><article><h2>Conteúdo</h2><div class="row"><div class="field"><label for="network">Rede</label>'+select('network',net,draft.n)+'</div><div class="field"><label for="format">Formato</label>'+select('format',types,draft.type)+'</div></div>'+
  '<div class="mediaActions">'+btn(a?'Trocar mídia':'Escolher da biblioteca','picker()','images','drop')+btn('Enviar arquivo','upload(true)','upload','drop')+'</div>'+
  '<div id="captionArea"><div class="row between"><label for="caption">Legenda</label>'+btn('Sugerir legenda','suggest(true)','sparkles','link ai')+'</div><textarea id="caption" maxlength="2200" placeholder="Escolha a mídia para receber uma sugestão ou escreva aqui…">'+esc(draft.caption)+'</textarea><div class="muted" id="generation"></div></div>'+
@@ -86,8 +86,8 @@ async function removeJob(){if(!confirm('Remover da fila?'))return;data.queue=dat
 function tag(q){return '<span class="tag">'+icon(typeIcon[q.type])+types[q.type]+'</span>'}
 function board(){
  const lanes=['Rascunhos','Agendados','Publicados'],symbols=['notebook-pen','calendar-clock','circle-check']
- main.innerHTML=heading('Publicações','Rision Solar',btn('Nova publicação','reset();go(1)','plus','primary'))+tabs()+'<div class="board">'+lanes.map((s,i)=>{
- let items=data.queue.filter(q=>(q.stage===3?2:q.stage===2?1:0)===i)
+ main.innerHTML=heading('Publicações','Rision Solar','')+'<div class="board">'+lanes.map((s,i)=>{
+ let items=data.queue.filter(q=>(q.stage===3?2:[2,4].includes(q.stage)?1:0)===i)
  if(i===1)items.sort((a,b)=>when(a.time)-when(b.time))
  if(i===2)items.sort((a,b)=>(b.publishedAt||when(b.time)||0)-(a.publishedAt||when(a.time)||0))
  return '<div class="lane"><h2 class="row">'+icon(symbols[i])+s+'<span>'+items.length+'</span></h2>'+(items.map(q=>'<button class="block" onclick="edit(\''+q.id+'\')">'+media(byId(q.asset))+'<span class="caption"><span class="row between">'+tag(q)+icon(net[q.n].toLowerCase())+'</span><br>'+esc((q.caption||byId(q.asset)?.name||'Sem legenda').slice(0,95))+'<small>'+(i===2&&q.publishedAt?br(q.publishedAt):i===1&&q.time?br(when(q.time)):'')+'</small><small>'+esc(i===1&&!q.remote&&when(q.time)<Date.now()-300000?'Horário passado · reprograme':q.note)+'</small></span></button>').join('')||empty(['Nenhum rascunho','Nenhuma publicação agendada','Nenhuma publicação enviada'][i],symbols[i]))+'</div>'
@@ -100,6 +100,13 @@ async function commit(stage){
  if(!a)return toast('Escolha uma mídia da biblioteca.')
  if((q.type===0&&!a.kind.startsWith('image'))||([1,2].includes(q.type)&&!a.kind.startsWith('video')))return toast('Confira o formato e a mídia.')
  if(stage===2&&!(when(q.time)>Date.now()))return toast('Escolha uma data futura.')
+ if(services.server&&(stage===2||!account)){
+ if(q.n&&[1,3].includes(q.type))return toast('Reel e Story estão disponíveis para Instagram.')
+ if(!q.n&&a.kind.startsWith('image')&&a.kind!=='image/jpeg')return toast('Use uma imagem JPEG para o envio automático pelo Instagram.')
+ if(!confirm('Autorizar envio pelo servidor para '+net[q.n]+' · Página '+services.pageId+(stage===2?' em '+br(when(q.time)):' na próxima execução, em cerca de um minuto')+'?'))return
+ if(stage===3){stage=2;q.stage=2;q.time=local(Date.now())}
+ q.server=true;q.owner=services.pageId;q.note='Autorizado · envio pelo servidor'
+ }else{
  if(!account&&stage===3)return toast('Autorize a conta pelo perfil no topo. Você pode salvar o post na fila.')
  if(account){
  if(!q.n&&!account.instagram_business_account)return toast('Instagram profissional não vinculado.')
@@ -110,6 +117,7 @@ async function commit(stage){
  q.owner=account.id;q.note='Autorizado · requer aba ativa'
  if(native)q.native=true
  }else q.note='Planejado · falta autorizar o envio'
+ }
  }
  data.queue=data.queue.filter(x=>x.id!==q.id);data.queue.push(q)
  if(stage===3){q.stage=0;q.note='Enviando…'}
@@ -126,7 +134,7 @@ FB.login(r=>{if(!r.authResponse){info.textContent='Autorização cancelada ou in
 async function api(path,params,post=false,token=account?.access_token){
 let body=new URLSearchParams(params),res=await fetch('https://graph.facebook.com/v25.0/'+path+(post?'':'?'+body),{method:post?'POST':'GET',headers:{Authorization:'Bearer '+token},body:post?body:undefined}),obj=await res.json();if(obj.error)throw Error(obj.error.message);return obj}
 function windowJobs(){return data.queue}
-function update(){if(page===0)dashboard();if(page===10)calendarPage()}
+function update(){if(page===0)dashboard();if(page===10&&!modal.open)calendarPage()}
 let updating=false,lastUpdate=0,lastFull=0,sourceWarning=''
 async function sync(recent=false){
  const owner=account
@@ -192,7 +200,7 @@ async function deliver(q){
  }catch(e){q.stage=0;q.note='Confira antes de reenviar · '+e.message;toast(q.note)}
  busy=false;await persist();if(page===2)board();if(page===10)calendarPage()
 }
-setInterval(()=>{if(ready&&account&&!busy){let q=data.queue.filter(q=>q.stage===2&&!q.remote&&!q.native&&q.owner===account.id&&when(q.time)<=Date.now()&&when(q.time)>Date.now()-300000).sort((a,b)=>when(a.time)-when(b.time))[0];if(q)deliver(q)}},15000)
+setInterval(()=>{if(ready&&account&&!busy){let q=data.queue.filter(q=>q.stage===2&&!q.server&&!q.remote&&!q.native&&q.owner===account.id&&when(q.time)<=Date.now()&&when(q.time)>Date.now()-300000).sort((a,b)=>when(a.time)-when(b.time))[0];if(q)deliver(q)}},15000)
 
 async function start(){
  if(!await initCloud())return
@@ -200,12 +208,13 @@ async function start(){
  chosen=draft.asset;editing=draft.id
  if(!cloudUser)data.guide=localStorage.guide||''
  go()
+ await loadConnections()
  try{let s=await request('state');rev=s.version;ready=true;
- if(s.metrics?.rows?.length){
+ if(s.metrics?.at){
   posts=s.metrics.rows.map(p=>({...p,d:Math.floor((Date.now()-10800000)/86400000)-Math.floor((p.at-10800000)/86400000)}))
-  connected=true;stamp=br(s.metrics.at);sourceWarning=' · Última sincronização';update()
+  connected=true;stamp=br(s.metrics.at);sourceWarning=s.metrics.partial?' · Sincronização parcial':' · Última sincronização';update()
  }
- if(s.data)data=s.data;if(editing&&!job(editing))editing=null;saved=JSON.stringify(data);menu();if(page>1)go(page,subdir)
+ if(s.data)data=s.data;if(editing&&!job(editing))editing=null;saved=JSON.stringify(data);menu();if(page===0)dashboard();if(page>1)go(page,page===11?folder:subdir)
  if(!cloudUser&&!s.data&&localStorage.assets){for(let a of JSON.parse(localStorage.assets)){if(!a.url.startsWith('data:'))continue;let f=await (await fetch(a.url)).blob(),{url}=await request('upload',{method:'POST',body:f});data.assets.push({id:uid(),name:a.name,kind:f.type,cat:'Aplicações',dir:'Aplicações gerais',url})}await persist()}
  }catch(e){toast(e.message);return}
  restoreMeta()

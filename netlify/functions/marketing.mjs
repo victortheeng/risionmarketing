@@ -1,0 +1,102 @@
+export const config={schedule:"* * * * *"}
+const db='https://qiankajzbttdkkesbeea.supabase.co'
+const graph='https://graph.facebook.com/v25.0/'
+const due=q=>Date.parse(q.time+'-03:00')
+export default async function run(){
+ const {RISION_OWNER_ID:uid,META_PAGE_TOKEN:token,META_PAGE_ID:page,SUPABASE_SECRET_KEY:key,CONTEXT}=process.env
+ if(CONTEXT&&CONTEXT!=='production'||!key||!token||!/^\d+$/.test(page)||!/^[-0-9a-f]{36}$/i.test(uid))return
+ const table='/rest/v1/rision_workspaces?user_id=eq.'+uid
+ async function store(path,body,method='PATCH'){
+  const r=await fetch(db+path,{headers:{apikey:key,'Content-Type':'application/json',Prefer:'return=representation'},method:body?method:'GET',body:JSON.stringify(body),signal:AbortSignal.timeout(5000)})
+  if(!r.ok)throw Error('Supabase '+r.status)
+  return r.json()
+ }
+ const read=async()=> (await store(table+'&select=data,metrics,version'))[0]
+ const save=async row=>(await store(table+'&version=eq.'+row.version,{data:row.data,version:crypto.randomUUID()})).length
+ async function meta(path,args={},send=false){
+  const p=new URLSearchParams(args)
+  const r=await fetch(graph+path+(send?'':'?'+p),{method:send?'POST':'GET',headers:{Authorization:'Bearer '+token},body:send?p:undefined,signal:AbortSignal.timeout(6500)})
+  if(!r.ok)throw Error('Meta '+r.status)
+  return r.json()
+ }
+ let ig=process.env.META_IG_ID
+ async function instagram(){
+  ig ||= (await meta(page,{fields:'instagram_business_account'})).instagram_business_account?.id
+  if(!ig)throw Error('Instagram indisponível')
+  return ig
+ }
+ const row=await read()
+ if(!row?.data)return
+ const now=Date.now()
+ const q=row.data.queue.filter(x=>x.stage===2&&x.server===true&&x.owner===page&&!x.remote&&!x.native&&due(x)<=now).sort((a,b)=>due(a)-due(b))[0]
+ if(q){
+  if(now-due(q)>(q.container?1800000:300000)){
+   Object.assign(q,{stage:0,server:false,note:'Prazo de envio expirado. Confira e reagende.'})
+   await save(row);return
+  }
+  const claim=crypto.randomUUID()
+  Object.assign(q,{claim,stage:4,note:'Envio em andamento'})
+  if(!await save(row))return
+  let change
+  try{
+   const a=row.data.assets.find(a=>a.id===q.asset)
+   const file=a.url.match(/^\/api\/file\/([0-9a-f-]{36})$/i)?.[1]
+   if(!file||![0,1].includes(q.n)||![0,1,2,3].includes(q.type))throw Error('Formato')
+   const video=a.kind.startsWith('video/')
+   if((q.type===0&&video)||([1,2].includes(q.type)&&!video)||(q.n&&[1,3].includes(q.type)))throw Error('Formato')
+   const caption=q.caption||''
+   let result
+   if(!q.container){
+    const {signedURL}=await store('/storage/v1/object/sign/rision-marketing/'+uid+'/'+file,{expiresIn:1800},'POST')
+    if(!signedURL?.startsWith('/object/sign/'))throw Error('Arquivo')
+    const url=db+'/storage/v1'+signedURL
+    if(q.n)result=await meta(page+(video?'/videos':'/photos'),video?{file_url:url,description:caption}:{url,message:caption},true)
+    else{
+     const media=await meta(await instagram()+'/media',{[video?'video_url':'image_url']:url,...(q.type===3?{media_type:'STORIES'}:video?{media_type:'REELS',caption}:{caption})},true)
+     if(!media.id)throw Error('Mídia')
+     q.container=media.id
+    }
+   }
+   if(!q.n){
+    if(!/^\d+$/.test(q.container))throw Error('Mídia')
+    const {status_code:s}=await meta(q.container,{fields:'status_code'})
+    if(s==='IN_PROGRESS')change={container:q.container,stage:2,note:'Processando no Instagram'}
+    else if(s==='FINISHED')result=await meta(await instagram()+'/media_publish',{creation_id:q.container},true)
+    else throw Error('Processamento')
+   }
+   if(result?.id)change={stage:3,publishedAt:Date.now(),remote:result.post_id||result.id,note:'Publicado pela Meta'}
+   if(!change)throw Error('Resposta')
+  }catch{change={stage:0,server:false,note:'Envio não confirmado. Confira a rede antes de reagendar.'}}
+  for(let i=0;i<3;i++){
+   const latest=await read(),target=latest.data.queue.find(x=>x.claim===claim)
+   if(!target)return
+   delete target.claim
+   Object.assign(target,change)
+   if(await save(latest))return
+  }
+  throw Error('Verifique a fila antes de reenviar')
+ }
+ if(now-(row.metrics?.at||0)<900000)return
+ const rows=[]
+ let success=0
+ for(const n of [0,1]){
+  try{
+   const path=n?page+'/published_posts':await instagram()+'/media'
+   const fields=n?'message,created_time,likes.limit(0).summary(true),comments.limit(0).summary(true),attachments{media_type}':'caption,timestamp,media_product_type,media_type,like_count,comments_count'
+   const items=[]
+   let after
+   do{
+    const res=await meta(path,{fields,limit:50,...(after?{after}:{})})
+    for(const p of res.data){
+     const at=Date.parse(p.timestamp||p.created_time),type=(p.media_type||p.attachments?.data?.[0]?.media_type||'').toLowerCase()
+     items.push({n,at,d:Math.floor((now-10800000)/86400000)-Math.floor((at-10800000)/86400000),postId:p.id,title:p.caption||p.message||'Sem legenda',likes:p.like_count??p.likes?.summary?.total_count??0,comments:p.comments_count??p.comments?.summary?.total_count??0,type:p.media_product_type==='REELS'?'Reel':type.includes('video')?'Vídeo':/album|carousel/.test(type)?'Carrossel':/photo|image/.test(type)?'Imagem':'Outro'})
+    }
+    after=items.at(-1)?.d<180&&res.paging?.next&&res.paging.cursors?.after
+   }while(after&&Date.now()-now<16000)
+   if(after)throw Error('Tempo')
+   rows.push(...items);success++
+  }catch{rows.push(...(row.metrics?.rows||[]).filter(x=>x.n===n))}
+ }
+ if(success)await store(table,{metrics:{rows,at:now,partial:success<2}})
+ else throw Error('Confira a autorização da Meta')
+}

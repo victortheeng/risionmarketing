@@ -1,0 +1,41 @@
+# Integrações da Rision
+
+Abra **Integrações** na barra lateral. O painel usa a sessão do Supabase. A conta do site, o acesso à página da Meta e as autorizações do Google e do Canva são independentes.
+
+Na Netlify, use **Project configuration → Environment variables**, contexto de produção, com acesso pelas Functions e Edge Functions. Faça um novo deploy depois das mudanças. Guarde tokens e segredos somente nas variáveis protegidas da Netlify. Nunca os envie pelo chat nem os adicione ao GitHub.
+
+## Instagram e Facebook
+
+1. Vincule o Instagram profissional à Página da Rision no Facebook. Crie o app em [Meta for Developers](https://developers.facebook.com/apps/) e configure o Login do Facebook para Empresas, o domínio risionmarketing.netlify.app e a origem HTTPS do site para o SDK JavaScript.
+2. Configure pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic e instagram_content_publish. A Meta pode exigir revisão e acesso avançado para usuários externos. Em desenvolvimento, use uma conta com função no app e acesso à Página.
+3. Informe o App ID público em **Integrações → Instagram e Facebook** ou defina META_APP_ID na Netlify. Se usar Login para Empresas, informe também o ID da configuração no painel. Autorize e selecione a página correta. Com a aba ativa, o painel consulta os dados recentes aproximadamente a cada minuto. Os totais correspondem às curtidas e aos comentários recebidos pelos posts publicados no período selecionado.
+
+### Envio com o navegador fechado
+
+Configure na Netlify as variáveis abaixo para **um único proprietário**.
+
+| Variável | Valor |
+| --- | --- |
+| RISION_OWNER_ID | UUID do usuário da Rision no Supabase em Authentication → Users |
+| SUPABASE_SECRET_KEY | Chave secreta sb_secret_ do projeto Rision, com acesso administrativo. Crie uma chave dedicada, restrita à produção, e revogue se necessário |
+| META_PAGE_ID | ID numérico da Página do Facebook |
+| META_PAGE_TOKEN | Token de acesso da Página com as permissões acima. Renove se expirar ou for revogado |
+| META_IG_ID | Opcional. ID numérico do Instagram profissional vinculado. Se vazio, o sistema consulta a Página |
+
+Confira os logs de **Functions → marketing** no deploy de produção. O status de configuração indica a presença das variáveis. Confirme a autorização pelo primeiro sincronismo. A rotina verifica a fila a cada minuto, processa um envio por execução e busca métricas a cada 15 minutos quando a fila está livre. Há consumo de execuções da Netlify mesmo sem posts.
+
+- Abra o editor e confirme o envio pelo servidor. Postagens apenas planejadas ficam sem autorização até serem reagendadas. Horários seguem Brasília. Use JPEG para imagens no Instagram e vídeos compatíveis com a Meta. Vídeos no feed do Instagram são enviados como Reels. Stories usam a mídia sem a legenda. Facebook aceita foto ou vídeo no feed.
+- O arquivo privado recebe um link temporário de 30 minutos para a Meta. O processamento pode atrasar a publicação. Distribua os horários. O prazo para iniciar o envio é de 5 minutos e o de processamento do Instagram é de 30 minutos. Em caso de falha ou interrupção, confira a rede antes de duplicar ou reagendar.
+- Sem as variáveis do servidor, o envio depende de uma sessão ativa no navegador, exceto fotos já aceitas pelo agendador nativo do Facebook. Desconectar a sessão no navegador mantém a automação do servidor. Para interrompê-la, revogue o token da Página e remova a variável na Netlify.
+
+## Google Drive
+
+Ative a Drive API no [Google Cloud](https://console.cloud.google.com/), configure o consentimento e crie um cliente OAuth do tipo aplicativo da Web. Cadastre a origem JavaScript https://risionmarketing.netlify.app e inclua sua conta nos usuários de teste se necessário. Use o escopo drive.file.
+
+Salve o ID público em **Integrações → Google Drive** ou em GOOGLE_CLIENT_ID na Netlify. Em **Identidade visual → Exportar**, autorize o Google. Cada exportação cria uma nova pasta datada no Meu Drive com subpastas, arquivos, paleta e orientações. A biblioteca de posts fica separada. O ZIP funciona sem conta Google e usa a memória do navegador.
+
+## Canva
+
+Crie uma integração no [Canva Developers](https://www.canva.com/developers/integrations/) com os escopos asset:read e asset:write. Cadastre o retorno exato `https://risionmarketing.netlify.app/api/integrations/canva/callback`. Defina CANVA_CLIENT_ID e CANVA_CLIENT_SECRET na Netlify.
+
+Em **Integrações → Canva**, autorize sua conta. Abra a prévia de uma imagem e escolha **Enviar ao Canva**. O arquivo vai para os uploads da conta. A autorização local dura até uma hora. Depois, reconecte. A disponibilidade para outros usuários depende das regras de distribuição do Canva.
