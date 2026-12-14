@@ -1,32 +1,37 @@
-# Rision Solar · Marketing
+# Rision Marketing · Supabase
 
-Pacote para Cloudflare Workers e R2. A instalação começa com a biblioteca vazia. O repositório contém o site e o código-fonte, sem credenciais, arquivos enviados ou dados da conta original.
+O projeto usa Cloudflare Workers com autenticação, banco e arquivos privados no Supabase da Rision. A chave publicável identifica o projeto. Ela não concede acesso administrativo. Não use chaves secretas ou senhas no repositório.
 
-## Publicar
+## Ativar uma vez
 
-Use Node.js 22 ou superior, uma conta Cloudflare com R2 habilitado e um terminal na raiz do repositório. Confira se o nome do Worker em wrangler.toml está livre na sua conta. Troque o nome antes de publicar se ele já estiver em uso.
+1. No [SQL Editor da Rision](https://supabase.com/dashboard/project/qiankajzbttdkkesbeea/sql/new), execute o conteúdo de [202612140001_rision.sql](supabase/migrations/202612140001_rision.sql). A transação cria a tabela rision_workspaces, o bucket privado rision-marketing e as políticas de acesso. Se o banco já tiver esses nomes, confira a instalação antes de repetir.
+2. Em [Authentication → Users](https://supabase.com/dashboard/project/qiankajzbttdkkesbeea/auth/users), crie ou selecione um usuário com e-mail confirmado e senha. Copie o UUID da conta autorizada.
+3. Em [Table Editor](https://supabase.com/dashboard/project/qiankajzbttdkkesbeea/editor), abra rision_workspaces e use Insert row. Preencha apenas user_id com o UUID, mantendo os demais valores padrão. Outra opção é executar o comando abaixo no SQL Editor depois de substituir o texto entre aspas.
+
+```sql
+insert into public.rision_workspaces (user_id)
+values ('UUID_DA_CONTA')
+on conflict (user_id) do nothing;
+```
+
+4. Entre no painel pelo botão Supabase. Cada usuário autorizado tem seu próprio espaço. Contas cadastradas sem uma linha na tabela não têm acesso aos dados ou aos arquivos da Rision.
+5. Se já usava o painel privado do ChatGPT Sites, entre nele com a conta acima, clique em Conectado e escolha Importar dados anteriores. Só faça isso com a biblioteca de destino vazia. A cópia mantém os originais e substitui a paleta do destino. Confira os arquivos e autorize novamente os agendamentos pendentes. Rascunhos que ainda estão no editor precisam ser salvos na fila antes da cópia.
+
+## Hospedagem
+
+Conecte o repositório ao Cloudflare Workers, branch main. Na raiz do projeto use Node.js 22 ou superior, comando de build `npm run build` e comando de deploy `npx wrangler@4 deploy`. Mantenha selfhost.mjs como entrada. O projeto novo não exige R2. A proteção HTTP adicional via segredo PASSWORD é opcional e exige pelo menos 16 caracteres ASCII. Se já configurada, continua ativa. O login do Supabase é necessário para os dados da nova instalação.
+
+Para publicar pelo terminal, confira se o Worker risionmarketing corresponde ao projeto desejado na sua conta.
 
 ```sh
 npx wrangler@4 login
-npx wrangler@4 r2 bucket create rision-marketing-arquivos
 npm run deploy
-npx wrangler@4 secret put PASSWORD
 ```
 
-No último comando informe uma senha aleatória exclusiva de pelo menos 20 caracteres ASCII. Enquanto a senha não estiver configurada, o Worker recusa o acesso. Use a URL HTTPS do deploy, o usuário rision e a senha que você escolheu. O acesso é de proprietário único. Mantenha o bucket privado e não publique a pasta web separadamente. Se mudar o nome do bucket, ajuste também wrangler.toml.
+Para reconstruir sem npm use `node rebuild.mjs`. O pacote inclui os arquivos estáticos e o servidor. Publicar somente a pasta web deixa a API indisponível. Para uma instalação anterior com R2, mantenha a vinculação BUCKET e a proteção PASSWORD até concluir a cópia. O backup anterior não é apagado.
 
-## Integrações
+## O que fica salvo
 
-Em Meta for Developers, cadastre o domínio e a URL HTTPS da instalação no Login do Facebook para Empresas. Vincule o Instagram profissional da Rision à página da Rision Solar. Abra o perfil no topo do painel para informar o App ID, selecionar a página e conceder as permissões listadas. O painel usa dados de exemplo até a conexão. A aba visível verifica publicações e interações recentes a cada minuto. A atualização completa ocorre a cada dez minutos.
+A fila, os rascunhos salvos, o cronograma, as cores, as orientações da marca e o catálogo ficam no banco. O Storage guarda os arquivos por usuário. O limite efetivo é o menor entre 90 MB e o limite do plano Supabase. O painel guarda as métricas após uma sincronização completa bem-sucedida, sem salvar tokens da Meta nem URLs temporárias. O texto ainda não salvo do editor fica apenas no dispositivo.
 
-O agendamento sem conta fica no planejamento. Reabra o item para confirmar após conectar. Fotos no Facebook podem ser agendadas na rede. Para as demais modalidades disponíveis, mantenha o navegador ativo, a aba aberta e a sessão autorizada. Verifique o histórico após o horário. Stories usam só a mídia. Para fotos do Instagram o fluxo usa uma foto não publicada da página vinculada como origem da imagem.
-
-A legenda usa a API LanguageModel quando o navegador tem suporte ao português e o modelo local está disponível. Sem esse suporte, o editor usa o nome do arquivo para sugerir textos e hashtags. Revise a legenda antes de publicar.
-
-## Personalização
-
-O arquivo app.mjs contém o aplicativo compilado. Para aplicar mudanças feitas em web ou worker.mjs, execute `npm run deploy`. Preserve selfhost.mjs como entrada para manter o controle de acesso.
-
-## Implantação pelo GitHub
-
-No Cloudflare Workers, conecte este repositório e selecione a branch `main`. Use a raiz como diretório, `npm run build` para compilar e `npx wrangler@4 deploy` para publicar. Crie o bucket R2 conforme indicado acima e defina `PASSWORD` como segredo do Worker. Nunca coloque a senha no GitHub. O aplicativo exige um Worker para autenticação e armazenamento.
+O Instagram exige autorização separada da Meta pelo perfil. A atualização e os envios agendados pelo navegador dependem da sessão ativa. Fotos programadas diretamente no Facebook seguem o agendamento da rede. As legendas usam o modelo local do navegador quando compatível ou sugestões da Rision.

@@ -1,6 +1,6 @@
 const folders=['Aplicações','Logo','Manual da marca','Papelaria','Redes sociais'],sub=[['Papéis de parede','Aplicações gerais','Texturas'],[],[],['Camiseta','Cartão de visita','Crachá'],[]],symbols=['wallpaper','swatch-book','book-open','shirt','instagram'],types=['Imagem','Reel','Vídeo','Story'],typeIcon=['image','clapperboard','video','circle-play'],pages=['Dashboard','Nova publicação','Fila de publicação','Biblioteca','Identidade visual',...folders,'Cronograma'],pageIcons=['layout-dashboard','plus','list-ordered','images','grid-2x2',...symbols,'calendar-days'],art=nav.innerHTML
-let data={assets:[],queue:[],colors:['#071632','#142E50','#5085AE','#FF8027','#FFB673','#FFFFFF'],guide:localStorage.guide||''},rev='',ready=false,connected=false,stamp='',folder='',subdir='',editing=null,chosen=null,busy=false
-const btn=(t,f,i='',c='')=>'<button class="'+c+'" onclick="'+f+'">'+(i?icon(i):'')+t+'</button>',close=()=>modal.close(),uid=()=>crypto.randomUUID(),byId=id=>data.assets.find(a=>a.id===id),job=id=>data.queue.find(q=>q.id===id),statusLabel=()=>connected?account.name+' · Atualizado às '+stamp+sourceWarning:'Dados de exemplo · Instagram e Facebook'+(account?sourceWarning:''),select=(id,values,v)=>'<select id="'+id+'">'+values.map((s,i)=>'<option value="'+i+'" '+(v===i?'selected':'')+'>'+s+'</option>').join('')+'</select>',empty=(t,i='folder-open')=>'<div class="empty">'+icon(i)+t+'</div>',br=t=>new Date(t).toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}),local=t=>new Date(+new Date(t)-10800000).toISOString().slice(0,16),when=s=>Date.parse(s+'-03:00')
+let data={assets:[],queue:[],colors:['#071632','#142E50','#5085AE','#FF8027','#FFB673','#FFFFFF'],guide:''},rev='',ready=false,connected=false,stamp='',folder='',subdir='',editing=null,chosen=null,busy=false
+const btn=(t,f,i='',c='')=>'<button class="'+c+'" onclick="'+f+'">'+(i?icon(i):'')+t+'</button>',close=()=>modal.close(),uid=()=>crypto.randomUUID(),byId=id=>data.assets.find(a=>a.id===id),job=id=>data.queue.find(q=>q.id===id),statusLabel=()=>connected?(account?.name||'Rision Solar')+' · Atualizado às '+stamp+sourceWarning:'Dados de exemplo · Instagram e Facebook'+(account?sourceWarning:''),select=(id,values,v)=>'<select id="'+id+'">'+values.map((s,i)=>'<option value="'+i+'" '+(v===i?'selected':'')+'>'+s+'</option>').join('')+'</select>',empty=(t,i='folder-open')=>'<div class="empty">'+icon(i)+t+'</div>',br=t=>new Date(t).toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}),local=t=>new Date(+new Date(t)-10800000).toISOString().slice(0,16),when=s=>Date.parse(s+'-03:00')
 function tick(){$('#time').textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Recife'})}tick();setInterval(tick,15000)
 modal.onclose=()=>document.body.append($('#toast'))
 function toggleMenu(){document.body.classList.toggle(innerWidth>930?'v17-collapsed':'open')}
@@ -22,7 +22,7 @@ function menu(){
 function go(n=0,dir=''){if(modal.open)close();page=n;folder=folders[n-5]||'';subdir=dir;document.body.classList.remove('open');if(innerWidth<=930)document.body.classList.remove('v17-collapsed');menu();main.oninput=null;if(!n)dashboard();else if(n===1)editor();else if(n===2)board();else if(n===3)library();else if(n===10)calendarPage();else brand();window.scrollTo(0,0)}
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();searchBox()}})
 function searchBox(){show('Buscar','<br><input id="query" placeholder="Página, arquivo ou legenda"><div id="hits"></div>');let input=$('#query');input.oninput=()=>{$('#hits').innerHTML=[...pages.map((s,i)=>[s,'go('+i+')',pageIcons[i]]),...data.assets.map(a=>[a.name,"view('"+a.id+"')",'files']),...data.queue.map(q=>[q.caption||types[q.type],"edit('"+q.id+"')",'calendar-days'])].filter(([s])=>s.toLowerCase().includes(input.value.toLowerCase())).slice(0,15).map(([s,f,i])=>btn(esc(s.slice(0,44)),f,i,'wide')).join('')||empty('Nenhum resultado','search')};input.oninput();input.focus()}
-async function request(path,opts={}){let r=await fetch('/api/'+path,{...opts,headers:{'X-Rision':'1',...opts.headers}});if(!r.ok)throw Error((await r.json()).error||'Não foi possível concluir.');return r.json()}
+async function request(path,opts={}){let r=await fetch('/api/'+path,{...opts,headers:{'X-Rision':'1',...(path.startsWith('supabase/')?{}:{'X-Rision-Workspace':cloudUser||'legacy'}),...opts.headers}});if(!r.ok)throw Error((await r.json()).error||'Não foi possível concluir.');return r.json()}
 let saved=''
 async function persist(){try{if(!ready)throw Error('Armazenamento indisponível. Recarregue a página.');let body=JSON.stringify(data),r=await request('state',{method:'PUT',body,headers:{version:rev}});rev=r.version;saved=body;menu();return true}catch(e){if(saved)data=JSON.parse(saved);toast(e.message);return false}}
 function tabs(){return '<div class="tabs">'+[2,10,1,3].map(n=>btn(pages[n],'go('+n+')',pageIcons[n],page===n?'on':'')).join('')+'</div>'}
@@ -48,10 +48,10 @@ async function saveGuide(){data.guide=$('#guide').value;if(await persist())toast
 async function color(i,v){if(v)data.colors[i]=v;else if(confirm('Excluir esta cor?'))data.colors.splice(i,1);await persist();brand()}
 function addColor(){color(data.colors.length,'#ff8833')}
 async function copyColor(i){try{await navigator.clipboard.writeText(data.colors[i].toUpperCase());toast('Cor copiada')}catch{toast('Não foi possível copiar.')}}
-let draft=JSON.parse(localStorage.composer||'{}')
+let draft={}
 chosen=draft.asset;editing=draft.id
-function readDraft(){if(!$('#caption'))return;draft={asset:chosen,id:editing,n:+$('#network').value,type:+$('#format').value,caption:$('#caption').value,time:$('#when')?.value||''};localStorage.composer=JSON.stringify(draft)}
-function reset(){draft={};editing=chosen=null;localStorage.removeItem('composer')}
+function readDraft(){if(!$('#caption'))return;draft={asset:chosen,id:editing,n:+$('#network').value,type:+$('#format').value,caption:$('#caption').value,time:$('#when')?.value||''};localStorage.setItem(workKey('composer'),JSON.stringify(draft))}
+function reset(){draft={};editing=chosen=null;localStorage.removeItem(workKey('composer'))}
 function edit(id){let q=job(id);if(!q)return;if(q.stage>=3||q.remote)return show(q.stage===2?'Agendado na rede':'Publicação','<p>'+esc(q.caption)+'</p><p>'+esc(q.note||'')+'</p>'+btn('Duplicar',"duplicate('"+id+"')",'copy'));draft={...q};editing=id;chosen=q.asset;go(1)}
 function duplicate(id){draft={...job(id),time:''};editing=null;chosen=draft.asset;go(1)}
 function editor(){
@@ -117,12 +117,12 @@ async function commit(stage){
 }
 let config=localStorage.config||'',loaded='',appId=localStorage.appId||''
 function settings(){
-if(account){show('Conta da Meta','<p>'+esc(account.name)+'</p><div class="actions"><button onclick="modal.close();sync()">Atualizar dados</button><button onclick="delete localStorage.pageId;sourceWarning=&quot;&quot;;lastFull=0;account=null;connected=false;posts=[];modal.close();update()">Desconectar</button></div>');return}
+if(account){show('Conta da Meta','<p>'+esc(account.name)+'</p><div class="actions"><button onclick="modal.close();sync()">Atualizar dados</button><button onclick="localStorage.removeItem(workKey(&quot;pageId&quot;));sourceWarning=&quot;&quot;;lastFull=0;account=null;connected=false;posts=[];modal.close();update()">Desconectar</button></div>');return}
 show('Integração da conta','<p>Crie um <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">app da Meta</a> com Login do Facebook para Empresas e vincule a página ao Instagram profissional.</p><p>Cadastre o domínio <b>'+location.hostname+'</b> e a URL de redirecionamento HTTPS deste site. Habilite leitura de páginas e publicação no Facebook e Instagram.</p><label for="appid">App ID público</label><input id="appid" inputmode="numeric" placeholder="ID numérico" value="'+esc(appId)+'"><label for="config">ID da configuração do Login para Empresas</label><input id="config" inputmode="numeric" placeholder="Opcional para o login padrão" value="'+esc(config)+'"><details><summary>Permissões necessárias</summary><p style="overflow-wrap:anywhere">pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic e instagram_content_publish. Use uma conta autorizada no app e com permissão de publicar na página.</p></details><p id="info">O site tenta recuperar uma sessão já autorizada ao abrir. Nunca insira chaves secretas aqui.</p><button class="primary" id="login">Preparar conexão</button>')
 $('#login').onclick=()=>{let id=$('#appid').value.trim(),info=$('#info');if(!/^\d{5,30}$/.test(id)){info.textContent='Digite o App ID numérico da Meta.';return}localStorage.appId=appId=id;config=$('#config').value.trim();if(config&&!/^\d+$/.test(config)){info.textContent='Confira o ID da configuração.';return}localStorage.config=config
 function ready(){FB.init({appId:id,version:'v25.0',cookie:false,xfbml:false});loaded=id;$('#login').textContent='Entrar com Facebook';info.textContent='Conexão preparada. Entre para autorizar a página.'}
 if(loaded!==id){if(window.FB)return ready();let s=document.createElement('script');s.src='https://connect.facebook.net/pt_BR/sdk.js';s.onload=ready;s.onerror=()=>info.textContent='Não foi possível carregar o SDK da Meta neste navegador.';document.head.append(s);return}
-FB.login(r=>{if(!r.authResponse){info.textContent='Autorização cancelada ou indisponível.';return}api('me/accounts',{fields:'name,id,access_token,instagram_business_account',limit:100},false,r.authResponse.accessToken).then(({data})=>{show('Escolher página',data.length?data.map((a,i)=>'<br><button data-index="'+i+'">'+esc(a.name)+'</button>').join(''):'<p>Nenhuma página autorizada.</p>');modal.querySelectorAll('[data-index]').forEach(b=>b.onclick=()=>{account=data[b.dataset.index];localStorage.pageId=account.id;modal.close();update();sync()})}).catch(e=>info.textContent=e.message)}, config?{config_id:config}:{scope:'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish'})}}
+FB.login(r=>{if(!r.authResponse){info.textContent='Autorização cancelada ou indisponível.';return}api('me/accounts',{fields:'name,id,access_token,instagram_business_account',limit:100},false,r.authResponse.accessToken).then(({data})=>{show('Escolher página',data.length?data.map((a,i)=>'<br><button data-index="'+i+'">'+esc(a.name)+'</button>').join(''):'<p>Nenhuma página autorizada.</p>');modal.querySelectorAll('[data-index]').forEach(b=>b.onclick=()=>{account=data[b.dataset.index];localStorage.setItem(workKey('pageId'),account.id);modal.close();update();sync()})}).catch(e=>info.textContent=e.message)}, config?{config_id:config}:{scope:'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish'})}}
 async function api(path,params,post=false,token=account?.access_token){
 let body=new URLSearchParams(params),res=await fetch('https://graph.facebook.com/v25.0/'+path+(post?'':'?'+body),{method:post?'POST':'GET',headers:{Authorization:'Bearer '+token},body:post?body:undefined}),obj=await res.json();if(obj.error)throw Error(obj.error.message);return obj}
 function windowJobs(){return data.queue}
@@ -159,6 +159,7 @@ async function sync(recent=false){
  for(let q of data.queue)if(q.native&&q.remote&&q.stage===2&&q.owner===owner.id&&rows.some(p=>p.postId===q.remote)){q.stage=3;q.publishedAt=when(q.time);q.note='Publicado pelo Facebook';await persist();if(page===2)board()}
  connected=true;lastUpdate=Date.now();if(!partial&&!errors.length)lastFull=lastUpdate
  stamp=new Date().toLocaleTimeString('pt-BR',{timeZone:'America/Recife'});posts=rows.sort((a,b)=>b.at-a.at);update()
+ if(cloudUser&&!partial&&!errors.length)await request('metrics',{method:'PUT',body:JSON.stringify({at:Date.now(),rows:posts.map(({img,...row})=>row)})}).catch(e=>toast(e.message))
  }finally{updating=false}
 }
 function refreshVisible(){if(account&&!document.hidden&&Date.now()-lastUpdate>55000)sync(true)}
@@ -191,20 +192,33 @@ async function deliver(q){
  }catch(e){q.stage=0;q.note='Confira antes de reenviar · '+e.message;toast(q.note)}
  busy=false;await persist();if(page===2)board();if(page===10)calendarPage()
 }
-setInterval(()=>{if(account&&!busy){let q=data.queue.filter(q=>q.stage===2&&!q.remote&&!q.native&&q.owner===account.id&&when(q.time)<=Date.now()&&when(q.time)>Date.now()-300000).sort((a,b)=>when(a.time)-when(b.time))[0];if(q)deliver(q)}},15000)
+setInterval(()=>{if(ready&&account&&!busy){let q=data.queue.filter(q=>q.stage===2&&!q.remote&&!q.native&&q.owner===account.id&&when(q.time)<=Date.now()&&when(q.time)>Date.now()-300000).sort((a,b)=>when(a.time)-when(b.time))[0];if(q)deliver(q)}},15000)
 
 async function start(){
+ if(!await initCloud())return
+ draft=JSON.parse(localStorage.getItem(workKey('composer'))||'{}')
+ chosen=draft.asset;editing=draft.id
+ if(!cloudUser)data.guide=localStorage.guide||''
  go()
- try{let s=await request('state');rev=s.version;ready=true;if(s.data)data=s.data;if(editing&&!job(editing))editing=null;saved=JSON.stringify(data);menu();if(page>1)go(page,subdir)
- if(!s.data&&localStorage.assets){for(let a of JSON.parse(localStorage.assets)){if(!a.url.startsWith('data:'))continue;let f=await (await fetch(a.url)).blob(),{url}=await request('upload',{method:'POST',body:f});data.assets.push({id:uid(),name:a.name,kind:f.type,cat:'Aplicações',dir:'Aplicações gerais',url})}await persist()}
- }catch{toast('Armazenamento indisponível. Recarregue para tentar de novo.')}
+ try{let s=await request('state');rev=s.version;ready=true;
+ if(s.metrics?.rows?.length){
+  posts=s.metrics.rows.map(p=>({...p,d:Math.floor((Date.now()-10800000)/86400000)-Math.floor((p.at-10800000)/86400000)}))
+  connected=true;stamp=br(s.metrics.at);sourceWarning=' · Última sincronização';update()
+ }
+ if(s.data)data=s.data;if(editing&&!job(editing))editing=null;saved=JSON.stringify(data);menu();if(page>1)go(page,subdir)
+ if(!cloudUser&&!s.data&&localStorage.assets){for(let a of JSON.parse(localStorage.assets)){if(!a.url.startsWith('data:'))continue;let f=await (await fetch(a.url)).blob(),{url}=await request('upload',{method:'POST',body:f});data.assets.push({id:uid(),name:a.name,kind:f.type,cat:'Aplicações',dir:'Aplicações gerais',url})}await persist()}
+ }catch(e){toast(e.message);return}
+ restoreMeta()
 }
 start()
-if(localStorage.pageId&&/^\d+$/.test(appId)){
+function restoreMeta(){
+if(localStorage.getItem(workKey('pageId'))&&/^\d+$/.test(appId)){
  let script=document.createElement('script');script.src='https://connect.facebook.net/pt_BR/sdk.js'
  script.onload=()=>{FB.init({appId,version:'v25.0',cookie:false,xfbml:false});loaded=appId
  FB.getLoginStatus(async r=>{if(!r.authResponse||account)return
- try{let pages=await api('me/accounts',{fields:'name,id,access_token,instagram_business_account',limit:100},false,r.authResponse.accessToken),match=pages.data.find(p=>p.id===localStorage.pageId)
+ try{let pages=await api('me/accounts',{fields:'name,id,access_token,instagram_business_account',limit:100},false,r.authResponse.accessToken),match=pages.data.find(p=>p.id===localStorage.getItem(workKey('pageId')))
  if(match&&!account){account=match;await sync()}}catch{toast('Renove a autorização pelo perfil.')}})}
  document.head.append(script)
+}
+
 }
