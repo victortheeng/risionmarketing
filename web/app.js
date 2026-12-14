@@ -12,7 +12,7 @@ function accountStrip(){
  const number=v=>Number.isFinite(v)?fmt(v):'—'
  const title=ig?.username?'@'+esc(ig.username):'Instagram'
  const info=ig?.denied?'Insights indisponíveis · Confira o acesso na Meta':active?'Desempenho do perfil':account?'Vincule uma conta profissional à página':'Conecte seu perfil para acompanhar os resultados'
- const control=account?'<button onclick="sync()" '+(updating?'disabled':'')+'>'+icon('refresh-cw')+(updating?'Atualizando…':'Atualizar')+'</button>':services.server&&ig?'':btn(active?'Reconectar':'Conectar Instagram','settings()','arrow-up-right')
+ const control=account?'<button onclick="sync()" '+(updating?'disabled':'')+'>'+icon('refresh-cw')+(updating?'Atualizando…':'Atualizar')+'</button>':services.metaSession?btn('Atualizar','syncUnified()','refresh-cw'):services.server&&ig?'':btn(active?'Reconectar':'Conectar Instagram','settings()','arrow-up-right')
  return '<div class="accountStrip"><div class="igIdentity"><span>'+icon('instagram')+'</span><div><strong>'+title+'</strong><small>'+info+'</small></div></div>'+
  (active?'<div class="profileStats">'+[['Seguidores',ig?.followers],['Alcance · 7 dias',ig?.reach],['Visualizações · 7 dias',ig?.views]].map(([label,v])=>'<div><small>'+label+'</small><b>'+number(v)+'</b></div>').join('')+'</div>':'')+control+'</div>'
 }

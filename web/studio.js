@@ -123,8 +123,9 @@ async function commit(stage){
  if(stage===3){q.stage=0;q.note='Enviando…'}
  if(await persist()){reset();go(2);if(stage===3||q.native)await deliver(q)}
 }
-let config=localStorage.config||'',loaded='',appId=localStorage.appId||''
-function settings(){
+let config=localStorage.config||'1781254203339142',loaded='',appId=localStorage.appId||'1806810747095750'
+function settings(legacy=false){
+if(!legacy&&services.unified&&!account)return show('Instagram da Rision','<p>Autorize o perfil @rision.solar para consultar as métricas.</p><div class="actions">'+(services.metaSession?btn('Desconectar','logoutUnified()'):btn('Conectar Instagram',"location.assign('/api/integrations/meta/start')",'instagram','primary'))+btn('Facebook e publicação','settings(true)')+'</div>')
 if(account){show('Conta da Meta','<p>'+esc(account.name)+'</p><div class="actions"><button onclick="modal.close();sync()">Atualizar dados</button><button onclick="localStorage.removeItem(workKey(&quot;pageId&quot;));sourceWarning=&quot;&quot;;lastFull=0;account=null;igStats=null;connected=false;posts=[];modal.close();update()">Desconectar</button></div>');return}
 show('Integração da conta','<p>Crie um <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">app da Meta</a> com Login do Facebook para Empresas e vincule a página ao Instagram profissional.</p><p>Cadastre o domínio <b>'+location.hostname+'</b> e a URL de redirecionamento HTTPS deste site. Habilite leitura de páginas e publicação no Facebook e Instagram.</p><label for="appid">App ID público</label><input id="appid" inputmode="numeric" placeholder="ID numérico" value="'+esc(appId)+'"><label for="config">ID da configuração do Login para Empresas</label><input id="config" inputmode="numeric" placeholder="Opcional para o login padrão" value="'+esc(config)+'"><details><summary>Permissões necessárias</summary><p style="overflow-wrap:anywhere">pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic, instagram_manage_insights e instagram_content_publish. Use uma conta autorizada no app e com permissão de publicar na página.</p></details><p id="info">O site tenta recuperar uma sessão já autorizada ao abrir. Nunca insira chaves secretas aqui.</p><button class="primary" id="login">Preparar conexão</button>')
 $('#login').onclick=()=>{let id=$('#appid').value.trim(),info=$('#info');if(!/^\d{5,30}$/.test(id)){info.textContent='Digite o App ID numérico da Meta.';return}localStorage.appId=appId=id;config=$('#config').value.trim();if(config&&!/^\d+$/.test(config)){info.textContent='Confira o ID da configuração.';return}localStorage.config=config
@@ -229,7 +230,7 @@ async function start(){
  if(s.data)data=s.data;if(editing&&!job(editing))editing=null;saved=JSON.stringify(data);menu();if(page===0)dashboard();if(page>1)go(page,page===11?currentPath():subdir)
  if(!cloudUser&&!s.data&&localStorage.assets){for(let a of JSON.parse(localStorage.assets)){if(!a.url.startsWith('data:'))continue;let f=await (await fetch(a.url)).blob(),{url}=await request('upload',{method:'POST',body:f});data.assets.push({id:uid(),name:a.name,kind:f.type,cat:'Aplicações',dir:'Aplicações gerais',url})}await persist()}
  }catch(e){toast(e.message);return}
- restoreMeta()
+ if(services.metaSession)syncUnified();else restoreMeta()
 }
 start()
 function restoreMeta(){

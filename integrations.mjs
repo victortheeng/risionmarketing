@@ -1,3 +1,4 @@
+import {metaLogin} from './meta.mjs'
 const api='https://api.canva.com/rest/v1/'
 const base=bytes=>btoa(String.fromCharCode(...bytes))
 const safe=bytes=>base(bytes).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
@@ -18,8 +19,9 @@ export async function integrations(req,app,env){
  const token=(cookies['__Host-rision-canva']||'').split('~')
  const ready=canva&&token[0]===user&&!!token[1]
  const server=user===env('RISION_OWNER_ID')&&!!(env('META_PAGE_ID')&&env('META_PAGE_TOKEN')&&env('SUPABASE_SECRET_KEY'))
- if(path==='status')return json({googleId:env('GOOGLE_CLIENT_ID'),metaAppId:env('META_APP_ID'),server,pageId:server?env('META_PAGE_ID'):null,canva,canvaReady:ready})
+ if(path==='status')return json({unified:!!env('META_APP_SECRET'),metaSession:cookies['__Host-rision-meta']?.startsWith(user+'~')||false,googleId:env('GOOGLE_CLIENT_ID'),metaAppId:env('META_APP_ID'),server,pageId:server?env('META_PAGE_ID'):null,canva,canvaReady:ready})
  const post=req.method==='POST'&&req.headers.get('X-Rision')==='1'
+ if(path.startsWith('meta/'))return metaLogin({url,path,user,env,cookies,cookie,redirect,json,post})
  if(post&&path==='canva/logout'){cookie('canva','',0);return json({})}
  if(!canva)return json({error:'Configure o Canva na Netlify.'},503)
  const redirect_uri=url.origin+'/api/integrations/canva/callback'

@@ -144,6 +144,8 @@ function addColor(index=data.colors.length){
 }
 async function loadConnections(){
  try{services=await request('integrations/status')}catch{services={}}
+ const metaResult=new URLSearchParams(location.search).get('meta')
+ if(metaResult){history.replaceState(null,'',location.pathname);toast(metaResult==='ok'?'Instagram autorizado':metaResult==='profile'?'Selecione o perfil @rision.solar.':'Confira a configuração do login da Meta.')}
  if(services.metaAppId&&!appId)appId=services.metaAppId
  if(services.googleId||localStorage.driveClient)googleScript()
  if(location.search.includes('canva=')){
@@ -154,7 +156,7 @@ async function loadConnections(){
 }
 function integrations(){
  const row=(name,state,action,label)=>'<div class="integration"><div><strong>'+name+'</strong><span>'+esc(state)+'</span></div>'+btn(label,action)+'</div>'
- show('Integrações','<br>'+row('Instagram e Facebook',account?.name||'Sem sessão no navegador','settings()',account?'Gerenciar':'Conectar')+
+ show('Integrações','<br>'+row('Instagram e Facebook',account?.name||(services.metaSession?'@rision.solar':'Sem sessão no navegador'),'settings()',account?'Gerenciar':'Conectar')+
  row('Automação da Meta',services.server?'Servidor configurado':'Aguardando configuração','automationInfo()','Ver detalhes')+
  row('Google Drive',driveExpiry>Date.now()?'Autorizado':googleId()?'Pronto para autorizar':'ID do Google pendente','googleSettings()','Configurar')+
  row('Canva',services.canvaReady?'Conectado':services.canva?'Disponível':'Aplicativo pendente','canvaSetup()',services.canvaReady?'Gerenciar':'Conectar')+
@@ -284,7 +286,7 @@ setInterval(async()=>{
    data=s.data;rev=s.version;saved=JSON.stringify(data);menu()
    if(page===2)board()
   }
-  if(!account&&s.metrics?.at){
+  if(!account&&!services.metaSession&&s.metrics?.at){
    igStats=s.metrics.ig||null
    posts=s.metrics.rows.map(p=>({...p,d:Math.floor((Date.now()-10800000)/86400000)-Math.floor((p.at-10800000)/86400000)}))
    connected=true;stamp=br(s.metrics.at);sourceWarning=s.metrics.partial?' · Sincronização parcial':''
@@ -296,3 +298,24 @@ function pendingSummary(){
  const pending=data.queue.filter(q=>q.stage!==3)
  show('Pendências',pending.map(q=>'<div class="integration"><div><strong>'+esc((q.caption||byId(q.asset)?.name||'Sem legenda').slice(0,60))+'</strong><span>'+esc(q.stage===0?'Rascunho':q.note)+' · '+net[q.n]+'</span></div></div>').join('')||empty('Nenhuma pendência','bell'))
 }
+async function logoutUnified(){
+ await request('integrations/meta/logout',{method:'POST'})
+ services.metaSession=false;connected=false;posts=[];igStats=null;close();update()
+}
+let unifiedBusy=false
+async function syncUnified(){
+ if(unifiedBusy||account||!services.metaSession||document.hidden)return
+ unifiedBusy=true
+ try{
+  const {profile,items}=await request('integrations/meta/metrics')
+  if(account||!services.metaSession)return
+  igStats=profile
+  posts=items.map(m=>{
+   const at=Date.parse(m.timestamp)
+   return {n:0,at,d:Math.floor((Date.now()-10800000)/86400000)-Math.floor((at-10800000)/86400000),postId:m.id,title:m.caption||'Sem legenda',likes:m.like_count??0,comments:m.comments_count??0,type:m.media_product_type==='REELS'?'Reel':m.media_type==='IMAGE'?'Imagem':m.media_type==='CAROUSEL_ALBUM'?'Carrossel':'Vídeo',img:m.thumbnail_url||m.media_url}
+  })
+  connected=true;stamp=br(Date.now());sourceWarning=' · Instagram';update()
+ }catch{toast('Confira a autorização do Instagram em Integrações.')}
+ finally{unifiedBusy=false}
+}
+setInterval(syncUnified,60000)
