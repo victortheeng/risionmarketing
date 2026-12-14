@@ -1,10 +1,21 @@
 [build]
-  # No framework and no dependencies: the site is the plain HTML/CSS/JS in web/.
-  # The build script regenerates app.mjs (the Cloudflare Worker bundle) from web/;
-  # it does not change web/, which is what Netlify publishes.
   command = "npm run build"
   publish = "web"
 
 [build.environment]
-  # package.json declares "engines": { "node": ">=22" }
   NODE_VERSION = "22"
+
+[[edge_functions]]
+  function = "rision"
+  path = "/api/*"
+
+[[headers]]
+  for = "/api/*"
+  [headers.values]
+    Cache-Control = "private, no-store"
+    X-Content-Type-Options = "nosniff"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

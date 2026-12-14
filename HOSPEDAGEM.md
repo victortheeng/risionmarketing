@@ -1,6 +1,6 @@
 # Rision Marketing · Supabase
 
-O projeto usa Cloudflare Workers com autenticação, banco e arquivos privados no Supabase da Rision. A chave publicável identifica o projeto. Ela não concede acesso administrativo. Não use chaves secretas ou senhas no repositório.
+O projeto usa Netlify ou Cloudflare Workers com autenticação, banco e arquivos privados no Supabase da Rision. A chave publicável identifica o projeto. Ela não concede acesso administrativo. Não use chaves secretas ou senhas no repositório.
 
 ## Ativar uma vez
 
@@ -17,7 +17,13 @@ on conflict (user_id) do nothing;
 4. Entre no painel pelo botão Supabase. Cada usuário autorizado tem seu próprio espaço. Contas cadastradas sem uma linha na tabela não têm acesso aos dados ou aos arquivos da Rision.
 5. Se já usava o painel privado do ChatGPT Sites, entre nele com a conta acima, clique em Conectado e escolha Importar dados anteriores. Só faça isso com a biblioteca de destino vazia. A cópia mantém os originais e substitui a paleta do destino. Confira os arquivos e autorize novamente os agendamentos pendentes. Rascunhos que ainda estão no editor precisam ser salvos na fila antes da cópia.
 
-## Hospedagem
+## Netlify
+
+Conecte o site ao repositório victortheeng/risionmarketing na branch main, com o diretório base na raiz. O arquivo netlify.toml define Node 22, comando `npm run build` e pasta de publicação `web`. O deploy inclui a função de borda rision para as rotas `/api/*`. Use a integração Git da Netlify para publicar código e servidor juntos.
+
+O acesso ao painel depende do Supabase. A proteção HTTP opcional do Cloudflare não se aplica à Netlify. Verifique `/api/supabase/session` em uma janela privada. A resposta esperada antes de entrar é `{"user":null,"legacy":false}`.
+
+## Cloudflare Workers
 
 Conecte o repositório ao Cloudflare Workers, branch main. Na raiz do projeto use Node.js 22 ou superior, comando de build `npm run build` e comando de deploy `npx wrangler@4 deploy`. Mantenha selfhost.mjs como entrada. O projeto novo não exige R2. A proteção HTTP adicional via segredo PASSWORD é opcional e exige pelo menos 16 caracteres ASCII. Se já configurada, continua ativa. O login do Supabase é necessário para os dados da nova instalação.
 
