@@ -110,3 +110,52 @@ body .brand .block:nth-child(4n+4) .cover:not(.real){background:linear-gradient(
 .accountStrip{background-position:center,right 89%}
 body .period select{color:var(--ink);background-color:var(--surface)}
 body .period option{background-color:var(--surface);color:var(--ink)}
+
+/* Acervo */
+body .gallery{grid-template-columns:repeat(auto-fill,minmax(min(100%,164px),1fr));gap:12px}
+body .gallery .file{min-width:0;border-radius:11px}
+body .gallery .file button:first-child>:is(img,video,.media){display:grid;width:100%;height:106px;aspect-ratio:auto;object-fit:cover;background:var(--soft);border-radius:0}
+body .gallery .file .caption{padding:9px 11px;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:13px;color:var(--ink);font-weight:530}
+body .file .actions{padding:0 9px 9px;gap:6px;justify-content:space-between}
+body .file .actions :is(a,button){font-size:12px;padding:5px;gap:4px}
+body .file .actions i{width:14px;height:14px}
+body .gallery.directoryGrid{grid-template-columns:repeat(auto-fill,minmax(min(208px,100%),1fr));gap:12px}
+body button.directory{display:flex;text-align:left;justify-content:flex-start;padding:14px;gap:11px;border-radius:12px;font-weight:600;white-space:normal;background:linear-gradient(120deg,color-mix(in srgb,var(--tone) 9%,var(--surface)),var(--surface));border-color:color-mix(in srgb,var(--tone) 22%,var(--stroke))}
+body button.directory:hover{border-color:var(--tone);box-shadow:0 3px 12px #12234010}
+.directory span:first-child{display:grid;place-items:center;background:var(--tone);width:42px;height:42px;flex:none;border-radius:12px;color:#fff}
+.directory span:first-child i{height:22px;width:22px}
+.directory span+span,.title h1,.crumbs button,.nav-item{overflow-wrap:anywhere}
+.directory small{display:block;font-size:12px;font-weight:430;color:var(--muted);margin:4px 0 0}
+.directory>i{margin-left:auto;color:var(--muted);width:15px;flex:none}
+.crumbs,.toneChoices,.hexRow{display:flex;align-items:center;gap:9px}
+.crumbs{flex-wrap:wrap;margin-bottom:15px;gap:5px;color:var(--muted)}
+body .crumbs button{font-size:13px;color:var(--muted);background:none;border:none;padding:4px 2px;white-space:normal}
+body .crumbs button:hover{color:var(--action)}
+.crumbs i{width:13px;height:13px}
+.crumbs button:last-child{color:var(--ink)}
+.iconChoices{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:8px 0 14px}
+body .iconChoices button{min-width:0;padding:9px 0;justify-content:center}
+body .iconChoices button[aria-pressed=true]{background:var(--tone);border-color:var(--tone);color:white}
+.toneChoices{margin:10px 0 18px;flex-wrap:wrap}
+body .toneChoices button,body #dirTone{width:32px;height:32px;border-radius:50%;padding:0;min-height:0;border:0;cursor:pointer}
+body #dirTone{margin:0;border-radius:5px}
+body .toneChoices button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
+.folderForm,#moveForm,#colorForm{margin-top:18px}
+#moveForm select,.hexRow{margin:10px 0 18px}
+body .swatches .colorChip{width:100%;display:block;height:50px;cursor:pointer;border:1px solid var(--stroke);margin:10px 0 4px;border-radius:7px}
+body #colorPreview{width:64px;padding:0;height:44px;cursor:pointer}
+body #hexValue{font-family:monospace!important;font-size:17px}
+@media(max-width:580px){
+body .gallery,body .gallery.directoryGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+body button.directory{display:grid;gap:8px;padding:12px}
+.directory>i{display:none}
+body .file .actions :is(a,button){padding:4px}
+body .gallery .file button:first-child>:is(img,video,.media){height:90px}
+}
+@media(max-width:580px){
+body .crumbs+.title .actions{width:100%;gap:5px}
+body .crumbs+.title .actions button{font-size:12px;padding:9px 6px;gap:4px;flex:1;justify-content:center}
+body .crumbs+.title .actions button i{width:14px;height:14px}
+body .crumbs+.title .actions button:first-child:nth-last-child(3){flex:1.15}
+}
+@media(max-width:360px){body .crumbs+.title .actions button i{display:none}}

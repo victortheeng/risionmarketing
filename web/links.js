@@ -8,19 +8,138 @@ function themeSwitch(toggle=true){
  b.setAttribute('aria-label',b.title)
 }
 themeSwitch(false)
-function customFolders(){return data.folders||[]}
-function folderMenu(){return customFolders().map((s,i)=>btn(esc(s),'openFolder('+i+')','folder','nav-item '+(folder===s?'selected':''))).join('')}
-function openFolder(i){go(11,customFolders()[i])}
-function extraTiles(){return customFolders().map((s,i)=>tile(esc(s),'folder','openFolder('+i+')',data.assets.filter(a=>a.cat===s))).join('')}
-function addFolder(){
- show('Nova pasta','<form class="folderForm"><input required maxlength="60" placeholder="Nome da pasta" aria-label="Nome da pasta"><button class="primary">Criar pasta</button></form>')
- $('.folderForm').onsubmit=async e=>{
- e.preventDefault()
- const name=$('.folderForm input').value.trim()
- if(!name||/[\\/]/.test(name)||['.','..'].includes(name))return toast('Escolha um nome válido.')
- if([...folders,...customFolders(),'Posts'].some(x=>x.toLowerCase()===name.toLowerCase()))return toast('Já existe uma pasta com esse nome.')
- data.folders=[...customFolders(),name]
- if(await persist())go(4)
+// Stable paths keep existing uploads and queue references intact after a rename.
+const folderIcons=['folder','video','layers-3','clapperboard','instagram','image','images','smartphone','film','circle-play','megaphone','palette','wallpaper','monitor','shirt','swatch-book','book-open','credit-card','id-card','files']
+const folderTones=['#2863C8','#E5661C','#7646C4','#C03268','#137A9F','#173764']
+const parentPath=path=>path.split('/').slice(0,-1).join('/')
+const filePath=a=>[a.cat,a.dir].filter(Boolean).join('/')
+const currentPath=()=>page===4?'':filePath({cat:page===3?'Posts':folder,dir:subdir})
+const inPath=(path,root)=>path===root||path.startsWith(root+'/')
+const validHex=s=>/^#[0-9a-f]{6}$/i.test(s)
+function directoryList(){
+ const paths=new Set(['Posts'])
+ for(const [i,name] of folders.entries()){
+  paths.add(name)
+  for(const child of sub[i])paths.add(name+'/'+child)
+ }
+ for(const name of data.folders||[])paths.add(name)
+ for(const path of [...(data.directories||[]).map(d=>d.path),...data.assets.map(filePath)]){
+  const parts=path.split('/')
+  for(let i=1;i<=parts.length;i++)paths.add(parts.slice(0,i).join('/'))
+ }
+ return [...paths].filter(Boolean)
+}
+function directory(path){
+ const d=data.directories?.find(x=>x.path===path)
+ const i=folders.indexOf(path),leaf=path.split('/').at(-1)
+ const fallback=['monitor','layers-3','wallpaper','shirt','credit-card','id-card'][[...sub[0],...sub[3]].indexOf(leaf)]
+ return {name:d?.name||(path==='Posts'?'Biblioteca':leaf),symbol:folderIcons.includes(d?.symbol)?d.symbol:symbols[i]||fallback||'folder',tone:validHex(d?.tone)?d.tone:folderTones[i<0?0:[5,0,2,1,3][i]]}
+}
+function displayPath(path){
+ const parts=path.split('/')
+ return parts.map((_,i)=>directory(parts.slice(0,i+1).join('/')).name).join('/')
+}
+const pathArg=path=>"'"+encodeURIComponent(path).replaceAll("'","%27")+"'"
+function visitDirectory(encoded){
+ const path=decodeURIComponent(encoded)
+ const [root,...rest]=path.split('/'),idx=folders.indexOf(root)
+ if(!root)return go(4)
+ if(root==='Posts')return go(3,rest.join('/'))
+ if(idx>=0)return go(idx+5,rest.join('/'))
+ go(11,path)
+}
+function folderMenu(){
+ return directoryList().filter(p=>!parentPath(p)&&!folders.includes(p)&&p!=='Posts').map(p=>{
+  const d=directory(p)
+  return btn(esc(d.name),'visitDirectory('+pathArg(p)+')',d.symbol,'nav-item '+(folder===p?'selected':''))
+ }).join('')
+}
+function folderCards(path){
+ const children=directoryList().filter(p=>parentPath(p)===path&&p!=='Posts')
+ if(!children.length)return ''
+ return '<div class="gallery brand directoryGrid">'+children.map(p=>{
+  const d=directory(p),count=data.assets.filter(a=>inPath(filePath(a),p)).length
+  return '<button class="directory" style="--tone:'+d.tone+'" onclick="visitDirectory('+pathArg(p)+')" title="'+esc(d.name)+'"><span>'+icon(d.symbol)+'</span><span>'+esc(d.name)+'<small>'+count+(count===1?' arquivo':' arquivos')+'</small></span>'+icon('chevron-right')+'</button>'
+ }).join('')+'</div>'
+}
+function directoryPage(){
+ const path=currentPath(),parts=path.split('/'),here=directory(path)
+ const crumbs=parts.map((_,i)=>{
+  const p=parts.slice(0,i+1).join('/')
+  return btn(esc(directory(p).name),'visitDirectory('+pathArg(p)+')')
+ })
+ if(parts[0]!=='Posts')crumbs.unshift(btn('Identidade visual','go(4)'))
+ const cards=folderCards(path),items=data.assets.filter(a=>filePath(a)===path)
+ main.innerHTML='<div class="crumbs">'+crumbs.join(icon('chevron-right'))+'</div>'+
+ heading(esc(here.name),'', (path==='Posts'?'':btn('Personalizar','addFolder(true)','pencil'))+btn('Nova pasta','addFolder()','folder-plus')+btn('Adicionar','upload()','plus','primary'))+
+ cards+(items.length||!cards?gallery(items):'')
+}
+function refreshDirectory(){
+ if(page===4)brand()
+ else if(page===3||page===11||page>=5&&page<=9)directoryPage()
+}
+function addFolder(edit=false){
+ const parent=edit?parentPath(currentPath()):currentPath(),path=edit?currentPath():[parent,uid()].filter(Boolean).join('/')
+ const d=edit?directory(path):{name:'',symbol:'folder',tone:folderTones[0]}
+ const removable=edit&&!folders.includes(path)&&!sub[folders.indexOf(parent)]?.includes(path.split('/').at(-1))&&!data.assets.some(a=>inPath(filePath(a),path))&&!directoryList().some(p=>parentPath(p)===path)
+ show(edit?'Personalizar pasta':'Nova pasta','<form class="folderForm"><label for="dirName">Nome da pasta</label><input id="dirName" required maxlength="60" value="'+esc(d.name)+'" placeholder="Ex. Carrosséis"><label>Ícone</label><div class="iconChoices">'+folderIcons.map((i,j)=>'<button type="button" aria-label="'+['Pasta','Vídeo','Camadas','Reels','Instagram','Imagem','Galeria','Celular','Filme','Reproduzir','Campanha','Paleta','Textura','Tela','Camiseta','Cores','Manual','Cartão','Crachá','Arquivos'][j]+'" data-symbol="'+i+'">'+icon(i)+'</button>').join('')+'</div><label for="dirTone">Cor da pasta</label><div class="toneChoices">'+folderTones.map(t=>'<button type="button" aria-label="'+t+'" style="background:'+t+'" data-tone="'+t+'"></button>').join('')+'<input id="dirTone" type="color" value="'+d.tone+'"></div><div class="actions">'+(removable?'<button type="button" id="deleteDir">Excluir pasta vazia</button>':'')+'<button class="primary">'+(edit?'Salvar alterações':'Criar pasta')+'</button></div></form>')
+ const form=$('.folderForm'),tone=$('#dirTone')
+ function preview(){
+  form.style.setProperty('--tone',tone.value)
+  for(const b of form.querySelectorAll('[data-symbol]'))b.setAttribute('aria-pressed',b.dataset.symbol===d.symbol)
+  for(const b of form.querySelectorAll('[data-tone]'))b.setAttribute('aria-pressed',b.dataset.tone.toLowerCase()===tone.value)
+ }
+ form.onclick=e=>{
+  const b=e.target.closest('button')
+  if(b?.dataset.symbol)d.symbol=b.dataset.symbol
+  if(b?.dataset.tone)tone.value=b.dataset.tone
+  preview()
+ }
+ tone.oninput=preview;preview();$('#dirName').focus()
+ if(removable)$('#deleteDir').onclick=async()=>{
+  if(!confirm('Excluir a pasta vazia “'+d.name+'”?'))return
+  data.folders=(data.folders||[]).filter(n=>n!==path)
+  data.directories=(data.directories||[]).filter(x=>x.path!==path)
+  if(await persist())visitDirectory(encodeURIComponent(parent))
+ }
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const name=$('#dirName').value.trim().normalize()
+  if(!name||/[\\/\x00-\x1f]/.test(name)||/^\.+$/.test(name))return toast('Use um nome sem barras.')
+  if(directoryList().some(p=>p!==path&&parentPath(p)===parent&&directory(p).name.normalize().toLowerCase()===name.toLowerCase()))return toast('Já existe uma pasta com esse nome aqui.')
+  data.directories=[...(data.directories||[]).filter(x=>x.path!==path),{path,name,symbol:d.symbol,tone:tone.value}]
+  if(await persist()){close();refreshDirectory()}
+ }
+}
+function moveFile(id){
+ const a=byId(id),paths=directoryList().filter(p=>p!==filePath(a))
+ show('Mover arquivo','<p>'+esc(a.name)+'</p><form id="moveForm"><label for="destination">Destino</label><select id="destination">'+paths.map((p,i)=>'<option value="'+i+'">'+esc(displayPath(p).replaceAll('/',' › '))+'</option>').join('')+'</select><button class="primary">Mover</button></form>')
+ $('#moveForm').onsubmit=async e=>{
+  e.preventDefault()
+  const [cat,...parts]=paths[$('#destination').value].split('/')
+  if(cat==='Posts'&&!visual(a))return toast('A biblioteca aceita imagens e vídeos.')
+  a.cat=cat;a.dir=parts.join('/')
+  if(await persist()){close();refreshDirectory();toast('Arquivo movido')}
+ }
+}
+function addColor(index=data.colors.length){
+ const edit=index<data.colors.length,value=edit?data.colors[index]:'#FF8027'
+ show(edit?'Editar cor':'Nova cor','<form id="colorForm"><label for="hexValue">Código HEX</label><div class="hexRow"><input type="color" id="colorPreview" aria-label="Selecionar cor" value="'+esc(value)+'"><input id="hexValue" autocomplete="off" spellcheck="false" placeholder="#FF8027" value="'+esc(value.toUpperCase())+'"></div><button class="primary">'+(edit?'Salvar cor':'Adicionar cor')+'</button></form>')
+ const hex=$('#hexValue'),picker=$('#colorPreview')
+ function parse(){
+  const v=hex.value.trim().replace(/^#/,'')
+  return '#'+(v.length===3?v.replace(/./g,c=>c+c):v).toUpperCase()
+ }
+ hex.oninput=()=>{if(validHex(parse()))picker.value=parse()}
+ picker.oninput=()=>hex.value=picker.value.toUpperCase()
+ hex.focus();hex.select()
+ $('#colorForm').onsubmit=async e=>{
+  e.preventDefault()
+  const v=parse()
+  if(!validHex(v))return toast('Digite 3 ou 6 dígitos hexadecimais, como #FF8027.')
+  if(data.colors.some((c,i)=>i!==index&&c.toUpperCase()===v))return toast('Essa cor já está na paleta.')
+  data.colors[index]=v
+  if(await persist()){close();brand()}
  }
 }
 async function loadConnections(){
@@ -76,9 +195,8 @@ function exportDialog(){
 const safeName=s=>String(s).replace(/[\\/\x00-\x1f]/g,'-').replace(/^\.+$/,'arquivo').trim()||'arquivo'
 function brandFiles(){
  const files=[],paths=new Set(),names=new Set()
- for(const [i,name] of [...folders,...customFolders()].entries()){
- paths.add(safeName(name))
- for(const child of sub[i]||[])paths.add(safeName(name)+'/'+safeName(child))
+ for(const path of directoryList().filter(p=>!inPath(p,'Posts')).sort((a,b)=>a.split('/').length-b.split('/').length)){
+  paths.add(displayPath(path).split('/').map(safeName).join('/'))
  }
  function add(path,blob){
  let final=path,j=1
@@ -88,8 +206,8 @@ function brandFiles(){
  add('Paleta.txt',async()=>new Blob([data.colors.join('\n')],{type:'text/plain'}))
  add('Orientações.txt',async()=>new Blob([data.guide||''],{type:'text/plain'}))
  for(const a of data.assets.filter(a=>a.cat!=='Posts')){
- const path=safeName(a.cat)+(a.dir?'/'+safeName(a.dir):'')
- paths.add(safeName(a.cat));paths.add(path)
+ const path=displayPath(filePath(a)).split('/').map(safeName).join('/')
+ paths.add(path)
  add(path+'/'+safeName(a.name),async()=>{
  if(!/^\/api\/file\/[a-f0-9-]{36}$/.test(a.url))throw Error('Arquivo inválido.')
  const r=await fetch(a.url);if(!r.ok)throw Error('Não foi possível ler '+a.name)
