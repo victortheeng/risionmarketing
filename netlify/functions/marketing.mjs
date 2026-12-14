@@ -1,3 +1,4 @@
+import {instagramSummary} from '../../web/instagram.js'
 export const config={schedule:"* * * * *"}
 const db='https://qiankajzbttdkkesbeea.supabase.co'
 const graph='https://graph.facebook.com/v25.0/'
@@ -76,7 +77,8 @@ export default async function run(){
   }
   throw Error('Verifique a fila antes de reenviar')
  }
- if(now-(row.metrics?.at||0)<900000)return
+ if(row.metrics?.pageId===page&&row.metrics.ig&&now-(row.metrics?.at||0)<900000)return
+ const summary=instagram().then(id=>instagramSummary(id,meta)).catch(()=>null)
  const rows=[]
  let success=0
  for(const n of [0,1]){
@@ -95,8 +97,10 @@ export default async function run(){
    }while(after&&Date.now()-now<16000)
    if(after)throw Error('Tempo')
    rows.push(...items);success++
-  }catch{rows.push(...(row.metrics?.rows||[]).filter(x=>x.n===n))}
+  }catch{if(row.metrics?.pageId===page)rows.push(...(row.metrics?.rows||[]).filter(x=>x.n===n))}
  }
- if(success)await store(table,{metrics:{rows,at:now,partial:success<2}})
+ const stats=await summary
+ rows.sort((a,b)=>b.at-a.at)
+ if(success||stats?.username)await store(table,{metrics:{rows,ig:stats,pageId:page,at:now,partial:success<2}})
  else throw Error('Confira a autorização da Meta')
 }

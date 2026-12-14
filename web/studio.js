@@ -1,6 +1,6 @@
 const folders=['Aplicações','Logo','Manual da marca','Papelaria','Redes sociais'],sub=[['Papéis de parede','Aplicações gerais','Texturas'],[],[],['Camiseta','Cartão de visita','Crachá'],[]],symbols=['wallpaper','swatch-book','book-open','shirt','instagram'],types=['Imagem','Reel','Vídeo','Story'],typeIcon=['image','clapperboard','video','circle-play'],pages=['Dashboard','Nova publicação','Fila de publicação','Biblioteca','Identidade visual',...folders,'Cronograma'],pageIcons=['layout-dashboard','plus','list-ordered','images','grid-2x2',...symbols,'calendar-days'],art=nav.innerHTML
 let data={assets:[],queue:[],colors:['#071632','#142E50','#5085AE','#FF8027','#FFB673','#FFFFFF'],guide:''},rev='',ready=false,connected=false,stamp='',folder='',subdir='',editing=null,chosen=null,busy=false
-const btn=(t,f,i='',c='')=>'<button class="'+c+'" onclick="'+f+'">'+(i?icon(i):'')+t+'</button>',close=()=>modal.close(),uid=()=>crypto.randomUUID(),byId=id=>data.assets.find(a=>a.id===id),job=id=>data.queue.find(q=>q.id===id),statusLabel=()=>connected?(account?.name||'Rision Solar')+' · Atualizado às '+stamp+sourceWarning:(account?'Sincronizando'+sourceWarning:'Instagram e Facebook · Sem sincronização'),select=(id,values,v)=>'<select id="'+id+'">'+values.map((s,i)=>'<option value="'+i+'" '+(v===i?'selected':'')+'>'+s+'</option>').join('')+'</select>',empty=(t,i='folder-open')=>'<div class="empty">'+icon(i)+t+'</div>',br=t=>new Date(t).toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}),local=t=>new Date(+new Date(t)-10800000).toISOString().slice(0,16),when=s=>Date.parse(s+'-03:00')
+const btn=(t,f,i='',c='')=>'<button class="'+c+'" onclick="'+f+'">'+(i?icon(i):'')+t+'</button>',close=()=>modal.close(),uid=()=>crypto.randomUUID(),byId=id=>data.assets.find(a=>a.id===id),job=id=>data.queue.find(q=>q.id===id),statusLabel=()=>connected?(account?.name||'Rision Solar')+' · Atualizado às '+stamp+sourceWarning:(account?(sourceWarning?'Meta'+sourceWarning:'Sincronizando'):'Instagram e Facebook · Sem sincronização'),select=(id,values,v)=>'<select id="'+id+'">'+values.map((s,i)=>'<option value="'+i+'" '+(v===i?'selected':'')+'>'+s+'</option>').join('')+'</select>',empty=(t,i='folder-open')=>'<div class="empty">'+icon(i)+t+'</div>',br=t=>new Date(t).toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}),local=t=>new Date(+new Date(t)-10800000).toISOString().slice(0,16),when=s=>Date.parse(s+'-03:00')
 function tick(){$('#time').textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Recife'})}tick();setInterval(tick,15000)
 modal.onclose=()=>document.body.append($('#toast'))
 function toggleMenu(){document.body.classList.toggle(innerWidth>930?'v17-collapsed':'open')}
@@ -125,21 +125,27 @@ async function commit(stage){
 }
 let config=localStorage.config||'',loaded='',appId=localStorage.appId||''
 function settings(){
-if(account){show('Conta da Meta','<p>'+esc(account.name)+'</p><div class="actions"><button onclick="modal.close();sync()">Atualizar dados</button><button onclick="localStorage.removeItem(workKey(&quot;pageId&quot;));sourceWarning=&quot;&quot;;lastFull=0;account=null;connected=false;posts=[];modal.close();update()">Desconectar</button></div>');return}
-show('Integração da conta','<p>Crie um <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">app da Meta</a> com Login do Facebook para Empresas e vincule a página ao Instagram profissional.</p><p>Cadastre o domínio <b>'+location.hostname+'</b> e a URL de redirecionamento HTTPS deste site. Habilite leitura de páginas e publicação no Facebook e Instagram.</p><label for="appid">App ID público</label><input id="appid" inputmode="numeric" placeholder="ID numérico" value="'+esc(appId)+'"><label for="config">ID da configuração do Login para Empresas</label><input id="config" inputmode="numeric" placeholder="Opcional para o login padrão" value="'+esc(config)+'"><details><summary>Permissões necessárias</summary><p style="overflow-wrap:anywhere">pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic e instagram_content_publish. Use uma conta autorizada no app e com permissão de publicar na página.</p></details><p id="info">O site tenta recuperar uma sessão já autorizada ao abrir. Nunca insira chaves secretas aqui.</p><button class="primary" id="login">Preparar conexão</button>')
+if(account){show('Conta da Meta','<p>'+esc(account.name)+'</p><div class="actions"><button onclick="modal.close();sync()">Atualizar dados</button><button onclick="localStorage.removeItem(workKey(&quot;pageId&quot;));sourceWarning=&quot;&quot;;lastFull=0;account=null;igStats=null;connected=false;posts=[];modal.close();update()">Desconectar</button></div>');return}
+show('Integração da conta','<p>Crie um <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">app da Meta</a> com Login do Facebook para Empresas e vincule a página ao Instagram profissional.</p><p>Cadastre o domínio <b>'+location.hostname+'</b> e a URL de redirecionamento HTTPS deste site. Habilite leitura de páginas e publicação no Facebook e Instagram.</p><label for="appid">App ID público</label><input id="appid" inputmode="numeric" placeholder="ID numérico" value="'+esc(appId)+'"><label for="config">ID da configuração do Login para Empresas</label><input id="config" inputmode="numeric" placeholder="Opcional para o login padrão" value="'+esc(config)+'"><details><summary>Permissões necessárias</summary><p style="overflow-wrap:anywhere">pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic, instagram_manage_insights e instagram_content_publish. Use uma conta autorizada no app e com permissão de publicar na página.</p></details><p id="info">O site tenta recuperar uma sessão já autorizada ao abrir. Nunca insira chaves secretas aqui.</p><button class="primary" id="login">Preparar conexão</button>')
 $('#login').onclick=()=>{let id=$('#appid').value.trim(),info=$('#info');if(!/^\d{5,30}$/.test(id)){info.textContent='Digite o App ID numérico da Meta.';return}localStorage.appId=appId=id;config=$('#config').value.trim();if(config&&!/^\d+$/.test(config)){info.textContent='Confira o ID da configuração.';return}localStorage.config=config
 function ready(){FB.init({appId:id,version:'v25.0',cookie:false,xfbml:false});loaded=id;$('#login').textContent='Entrar com Facebook';info.textContent='Conexão preparada. Entre para autorizar a página.'}
 if(loaded!==id){if(window.FB)return ready();let s=document.createElement('script');s.src='https://connect.facebook.net/pt_BR/sdk.js';s.onload=ready;s.onerror=()=>info.textContent='Não foi possível carregar o SDK da Meta neste navegador.';document.head.append(s);return}
-FB.login(r=>{if(!r.authResponse){info.textContent='Autorização cancelada ou indisponível.';return}api('me/accounts',{fields:'name,id,access_token,instagram_business_account',limit:100},false,r.authResponse.accessToken).then(({data})=>{show('Escolher página',data.length?data.map((a,i)=>'<br><button data-index="'+i+'">'+esc(a.name)+'</button>').join(''):'<p>Nenhuma página autorizada.</p>');modal.querySelectorAll('[data-index]').forEach(b=>b.onclick=()=>{account=data[b.dataset.index];localStorage.setItem(workKey('pageId'),account.id);modal.close();update();sync()})}).catch(e=>info.textContent=e.message)}, config?{config_id:config}:{scope:'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish'})}}
+FB.login(r=>{if(!r.authResponse){info.textContent='Autorização cancelada ou indisponível.';return}api('me/accounts',{fields:'name,id,access_token,instagram_business_account',limit:100},false,r.authResponse.accessToken).then(({data})=>{show('Escolher página',data.length?data.map((a,i)=>'<br><button data-index="'+i+'">'+esc(a.name)+'</button>').join(''):'<p>Nenhuma página autorizada.</p>');modal.querySelectorAll('[data-index]').forEach(b=>b.onclick=()=>{account=data[b.dataset.index];posts=[];connected=false;igStats=null;sourceWarning='';lastFull=0;localStorage.setItem(workKey('pageId'),account.id);modal.close();update();sync()})}).catch(e=>info.textContent=e.message)}, config?{config_id:config}:{scope:'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_manage_insights,instagram_content_publish'})}}
 async function api(path,params,post=false,token=account?.access_token){
-let body=new URLSearchParams(params),res=await fetch('https://graph.facebook.com/v25.0/'+path+(post?'':'?'+body),{method:post?'POST':'GET',headers:{Authorization:'Bearer '+token},body:post?body:undefined}),obj=await res.json();if(obj.error)throw Error(obj.error.message);return obj}
+let body=new URLSearchParams(params),res=await fetch('https://graph.facebook.com/v25.0/'+path+(post?'':'?'+body),{...(!post?{signal:AbortSignal.timeout(15000)}:{}),method:post?'POST':'GET',headers:{Authorization:'Bearer '+token},body:post?body:undefined}),obj=await res.json();if(obj.error)throw Error(obj.error.message);return obj}
 function windowJobs(){return data.queue}
 function update(){if(page===0)dashboard();if(page===10&&!modal.open)calendarPage()}
 let updating=false,lastUpdate=0,lastFull=0,sourceWarning=''
 async function sync(recent=false){
  const owner=account
- if(!owner||updating)return
- updating=true
+ if(!owner||updating===owner)return
+ updating=owner
+ update()
+ const ig=owner.instagram_business_account?.id
+ const summary=ig?import('./instagram.js').then(m=>m.instagramSummary(ig,(path,params)=>api(path,params,false,owner.access_token))).then(stats=>{
+  if(account===owner){igStats=stats;update()}
+ }).catch(()=>{}):Promise.resolve()
+ if(!ig)igStats=null
  let rows=[],errors=[],success=0,partial=recent&&Date.now()-lastFull<600000
  try{
  for(let n of [0,1]){
@@ -159,16 +165,21 @@ async function sync(recent=false){
  }while(after)
  if(partial)chunk.push(...posts.filter(p=>p.n===n&&!chunk.some(x=>x.postId===p.postId)))
  rows.push(...chunk);success++
+ if(!n&&account===owner){
+  posts=[...chunk,...posts.filter(p=>p.n===1)].sort((a,b)=>b.at-a.at)
+  connected=true;stamp=br(Date.now());update()
+ }
  }catch{errors.push(net[n]);rows.push(...posts.filter(p=>p.n===n))}
  }
+ await summary
  if(owner!==account)return
  sourceWarning=errors.length?' · Sem atualização de '+errors.join(' e '):!owner.instagram_business_account?' · Instagram não vinculado':''
- if(!success){if(!connected)toast('Confira as permissões da Meta no perfil.');update();return}
+ if(!success){sourceWarning=' · Falha ao consultar a Meta. Confira as permissões.';if(!connected)toast('Confira as permissões da Meta no perfil.');update();return}
  for(let q of data.queue)if(q.native&&q.remote&&q.stage===2&&q.owner===owner.id&&rows.some(p=>p.postId===q.remote)){q.stage=3;q.publishedAt=when(q.time);q.note='Publicado pelo Facebook';await persist();if(page===2)board()}
  connected=true;lastUpdate=Date.now();if(!partial&&!errors.length)lastFull=lastUpdate
  stamp=new Date().toLocaleTimeString('pt-BR',{timeZone:'America/Recife'});posts=rows.sort((a,b)=>b.at-a.at);update()
- if(cloudUser&&!partial&&!errors.length)await request('metrics',{method:'PUT',body:JSON.stringify({at:Date.now(),rows:posts.map(({img,...row})=>row)})}).catch(e=>toast(e.message))
- }finally{updating=false}
+ if(cloudUser&&!partial)await request('metrics',{method:'PUT',body:JSON.stringify({at:Date.now(),ig:igStats,pageId:owner.id,partial:!!errors.length,rows:posts.map(({img,...row})=>row)})}).catch(e=>toast(e.message))
+ }finally{if(updating===owner){updating=false;update()}}
 }
 function refreshVisible(){if(account&&!document.hidden&&Date.now()-lastUpdate>55000)sync(true)}
 document.addEventListener('visibilitychange',refreshVisible)
@@ -210,7 +221,8 @@ async function start(){
  go()
  await loadConnections()
  try{let s=await request('state');rev=s.version;ready=true;
- if(s.metrics?.at){
+ if(s.metrics?.at&&(!s.metrics.pageId||!localStorage.getItem(workKey('pageId'))||s.metrics.pageId===localStorage.getItem(workKey('pageId')))){
+  igStats=s.metrics.ig||null
   posts=s.metrics.rows.map(p=>({...p,d:Math.floor((Date.now()-10800000)/86400000)-Math.floor((p.at-10800000)/86400000)}))
   connected=true;stamp=br(s.metrics.at);sourceWarning=s.metrics.partial?' · Sincronização parcial':' · Última sincronização';update()
  }

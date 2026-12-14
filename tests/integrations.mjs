@@ -32,3 +32,21 @@ assert.equal(r.headers.get('location'),'/?canva=ok')
 r=await endpoint('canva/upload',r.headers.getSetCookie().at(-1).split(';')[0],{method:'POST',body:JSON.stringify({id:'x'})})
 assert.equal((await r.json()).id,'testing')
 console.log('Meta concurrent claims, metrics and Canva PKCE + upload simulation OK')
+const {instagramSummary}=await import('../web/instagram.js')
+const full=await instagramSummary('44',async(path,params)=>{
+ if(path==='44')return {username:'teste',followers_count:100}
+ assert.equal(path,'44/insights')
+ assert.equal(params.until-params.since,7*86400)
+ return {data:[{name:'reach',total_value:{value:0}},{name:'views',total_value:{value:81}}]}
+})
+assert.equal(full.reach,0)
+assert.equal(full.views,81)
+assert.equal(full.followers,100)
+const limited=await instagramSummary('44',async path=>{
+ if(path.endsWith('/insights'))throw Error('Permission')
+ return {followers_count:16}
+})
+assert.equal(limited.followers,16)
+assert.equal(limited.denied,true)
+assert.equal(limited.reach,undefined)
+console.log('Instagram summary and missing Insights permission OK')

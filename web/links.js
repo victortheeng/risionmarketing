@@ -167,6 +167,7 @@ setInterval(async()=>{
    if(page===2)board()
   }
   if(!account&&s.metrics?.at){
+   igStats=s.metrics.ig||null
    posts=s.metrics.rows.map(p=>({...p,d:Math.floor((Date.now()-10800000)/86400000)-Math.floor((p.at-10800000)/86400000)}))
    connected=true;stamp=br(s.metrics.at);sourceWarning=s.metrics.partial?' · Sincronização parcial':''
   }
