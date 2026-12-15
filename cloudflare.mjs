@@ -6,7 +6,13 @@ export default {
   const req=new Request(request)
   req.headers.delete('authorization')
   req.headers.set('oai-authenticated-user-id','supabase-only')
-  if(new URL(req.url).pathname.startsWith('/api/integrations/'))return integrations(req,app,key=>env[key])
+  const path=new URL(req.url).pathname
+  if(path.startsWith('/api/integrations/')){
+   const keyName=Object.keys(env).find(k=>k.trim().toUpperCase()==='META_APP_SECRET')
+   const secret=(env.META_APP_SECRET||env[keyName]||'').trim()
+   if(path==='/api/integrations/meta/ready')return Response.json({ready:Boolean(secret)},{headers:{'Cache-Control':'no-store'}})
+   return integrations(req,app,key=>key==='META_APP_SECRET'?secret:env[key])
+  }
   return app.fetch(req,{})
  },
  async scheduled(event,env){await runMarketing(env)}

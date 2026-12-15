@@ -124,10 +124,11 @@ async function commit(stage){
  if(await persist()){reset();go(2);if(stage===3||q.native)await deliver(q)}
 }
 let config=localStorage.config==='1781254203339142'?'':localStorage.config||'',loaded='',appId=localStorage.appId||'1806810747095750'
-function settings(legacy=false){
+async function settings(legacy=false){
 if(!legacy&&!account){
+ try{services=await request('integrations/status',{cache:'no-store'})}catch{return toast('Não consegui consultar a conexão. Atualize o painel e entre novamente.')}
  const fallback=btn('Facebook e publicação','settings(true)')
- if(!services.unified)return show('Conexão do Instagram','<p>'+ (services.unified===false?'O servidor não encontrou META_APP_SECRET. Na Cloudflare, abra o Worker risionmarketing → Settings → Variables and Secrets. Adicione a chave como Secret em Production e clique em Deploy.':'Não consegui consultar a configuração. Atualize o painel e entre novamente.')+'</p><div class="actions">'+fallback+'</div>')
+ if(!services.unified)return show('Conexão do Instagram','<p>'+ (services.unified===false?'A versão ativa em '+esc(location.hostname)+' ainda não recebeu META_APP_SECRET. Confira o deploy de produção e o nome da variável em Settings → Variables and Secrets.':'Não consegui consultar a configuração. Atualize o painel e entre novamente.')+'</p><div class="actions">'+fallback+'</div>')
  const action=services.metaSession?btn('Desconectar','logoutUnified()'):btn('Continuar com a Meta',"location.assign('/api/integrations/meta/start')",'instagram','primary')
  return show('Instagram da Rision','<p>Login unificado · Autorize @rision.solar para consultar as métricas.</p><div class="actions">'+action+fallback+'</div>')
 }

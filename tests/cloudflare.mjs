@@ -5,3 +5,5 @@ for(const [path,status] of [['/',200],['/studio.js',200],['/api/state',401],['/a
  assert.equal(res.status,status)
 }
 await worker.scheduled({},{})
+const probe=await worker.fetch(new Request("https://example.org/api/integrations/meta/ready"),{META_APP_SECRET:"test-only"})
+assert.deepEqual(await probe.json(),{ready:true})
