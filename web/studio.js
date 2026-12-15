@@ -62,7 +62,7 @@ function choose(id){
  const a=byId(id);if(!a)return
  if(page===1)readDraft();else{draft={n:0,type:0};editing=null;chosen=null;const match=Object.entries(igFolders).find(([k,v])=>filePath(a)==='Redes sociais/'+v);draft.type=match?+match[0]:a.kind.startsWith('video/')?1:0}
  if(!matchesFormat(a,draft.n||0,draft.type))return toast('Mídia incompatível com o formato.')
- setSelected(draft.type===4?[...selectedIds(),id]:[id]);go(1)
+ if(draft.type!==4&&chosen!==id)draft.altTexts=[];setSelected(draft.type===4?[...selectedIds(),id]:[id]);go(1)
 }
 let pickerSelection=[]
 function picker(){
@@ -78,7 +78,7 @@ function pickMedia(id){
  if(pos>=0)pickerSelection.splice(pos,1);else if(pickerSelection.length<10)pickerSelection.push(id);else return toast('Limite de 10 imagens.')
  renderPicker()
 }
-function confirmPicker(){if(pickerSelection.length<2)return toast('Escolha pelo menos duas imagens.');setSelected(pickerSelection);go(1)}
+function confirmPicker(){if(pickerSelection.length<2)return toast('Escolha pelo menos duas imagens.');const prev=selectedIds(),alt=draft.altTexts||[];draft.altTexts=pickerSelection.map(id=>alt[prev.indexOf(id)]||'');setSelected(pickerSelection);go(1)}
 function reorderMedia(i,d){readDraft();const ids=selectedIds();if(i+d<0||i+d>=ids.length)return;[ids[i],ids[i+d]]=[ids[i+d],ids[i]];const a=draft.altTexts||[];[a[i],a[i+d]]=[a[i+d],a[i]];draft.altTexts=a;setSelected(ids);editor()}
 function removeMedia(i){readDraft();const ids=selectedIds();ids.splice(i,1);draft.altTexts?.splice(i,1);setSelected(ids);editor()}
 function brand(){
@@ -184,6 +184,7 @@ async function commit(stage){
  if(busy)return;readDraft();let a=byId(chosen),q={...draft,id:editing||uid(),stage}
  if(stage===3)q.time=''
  if(stage>1){
+ if(editing&&job(editing)?.stage===5&&!confirm('O envio anterior não foi confirmado. Verifique o Instagram antes de reenviar para evitar uma publicação duplicada. Continuar?'))return
  const assets=mediaIds(q).map(byId)
  if(!assets.length)return toast('Escolha uma mídia da biblioteca.')
  if(q.type===4?(q.n||assets.length<2||assets.length>10||assets.some(a=>!matchesFormat(a,q.n,q.type))):assets.length!==1||!matchesFormat(assets[0],q.n,q.type))return toast('Confira o formato e a quantidade de mídias.')
