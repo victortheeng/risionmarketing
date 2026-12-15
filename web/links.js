@@ -314,10 +314,10 @@ setInterval(async()=>{
    data=s.data;rev=s.version;saved=JSON.stringify(data);menu()
    if(page===2)board()
   }
-  if(!account&&!services.metaSession&&s.metrics?.at){
+  if(!account&&s.metrics?.at&&s.metrics.ig?.username&&(!connected||s.metrics.at>lastUnifiedMetrics)){
    igStats=s.metrics.ig||null
    posts=s.metrics.rows.map(p=>({...p,d:Math.floor((Date.now()-10800000)/86400000)-Math.floor((p.at-10800000)/86400000)}))
-   connected=true;stamp=br(s.metrics.at);sourceWarning=s.metrics.partial?' · Sincronização parcial':''
+   connected=true;lastUnifiedMetrics=s.metrics.at;stamp=br(s.metrics.at);sourceWarning=s.metrics.partial?' · Sincronização parcial':' · Últimos dados sincronizados'
   }
   update()
  }catch{}
@@ -328,32 +328,39 @@ function pendingSummary(){
 }
 async function logoutUnified(){
  await request('integrations/meta/logout',{method:'POST'})
- services.metaSession=false;connected=false;posts=[];igStats=null;close();update()
+ services.metaSession=false;unifiedError='';if(!services.server){connected=false;posts=[];igStats=null}close();update()
 }
-let unifiedBusy=false
-async function syncUnified(){
- if(unifiedBusy||account||!services.metaSession||document.hidden)return
+let unifiedBusy=false,lastUnifiedMetrics=0,unifiedError=''
+async function syncUnified(manual=false){
+ if(unifiedBusy||account||!(services.metaSession||services.server)||document.hidden)return
  unifiedBusy=true
+ if(page===0)dashboard()
  try{
   const path='integrations/meta/metrics'
-  let {profile,items,after}=await request(path)
+  let {profile,items,after,source}=await request(path)
+  if(!Array.isArray(items)||!profile?.username)throw Error('Resposta incompleta do Instagram.')
   const seen=new Set()
   while(after){
-   if(account||!services.metaSession)return
+   if(account||!(services.metaSession||services.server))return
    if(seen.has(after))throw Error('Cursor repetido')
    seen.add(after)
-   const next=await request(path+'?after='+encodeURIComponent(after))
+   const next=await request(path+'?after='+encodeURIComponent(after)+'&source='+encodeURIComponent(source||''))
+   if(!Array.isArray(next.items))throw Error('Resposta incompleta do Instagram.')
    items.push(...next.items)
    after=next.after
   }
-  if(account||!services.metaSession)return
+  if(account||!(services.metaSession||services.server))return
   igStats=profile
-  posts=items.map(m=>{
+  const seenIds=new Set(),instagram=items.filter(m=>m.id&&!seenIds.has(m.id)&&seenIds.add(m.id)).map(m=>{
    const at=Date.parse(m.timestamp)
    return {n:0,at,d:Math.floor((Date.now()-10800000)/86400000)-Math.floor((at-10800000)/86400000),postId:m.id,title:m.caption||'Sem legenda',likes:m.like_count??0,comments:m.comments_count??0,type:m.media_product_type==='REELS'?'Reel':m.media_type==='IMAGE'?'Imagem':m.media_type==='CAROUSEL_ALBUM'?'Carrossel':'Vídeo',img:m.thumbnail_url||m.media_url}
   })
-  connected=true;stamp=br(Date.now());sourceWarning=' · Instagram';update()
- }catch{toast('Confira a autorização do Instagram em Integrações.')}
- finally{unifiedBusy=false}
+  posts=[...instagram,...posts.filter(p=>p.n===1)].sort((a,b)=>b.at-a.at)
+  connected=true;lastUnifiedMetrics=Date.now();stamp=br(lastUnifiedMetrics);sourceWarning=' · Instagram';unifiedError=''
+ }catch(e){
+  unifiedError=String(e.message||'Instagram indisponível.').slice(0,250)
+  sourceWarning=' · Falha de atualização; '+(connected?'últimos dados mantidos':'dados indisponíveis')
+  if(manual)toast(unifiedError)
+ }finally{unifiedBusy=false;update()}
 }
 setInterval(syncUnified,60000)
