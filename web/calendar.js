@@ -20,15 +20,15 @@ function calendarItems(){
   if(!t||!Number.isFinite(+t))continue
   const state=q.stage===5?'failed':q.stage===3?'published':[2,4].includes(q.stage)?(q.remote?'scheduled':t<Date.now()-300000?'overdue':q.owner?'authorized':'planned'):'draft'
   if(q.remote)seen.add(q.n+'-'+q.remote)
-  items.push({id:q.id,t:+t,text:q.caption||byId(q.asset)?.name||types[q.type],n:q.n,type:types[q.type],state,thumb:byId(q.asset),note:q.note})
+  items.push({id:q.id,slotId:q.editorialSlot,slotDate:q.editorialDate,format:q.type,t:+t,text:q.caption||byId(q.asset)?.name||types[q.type],n:q.n,type:types[q.type],state,thumb:byId(q.asset),note:q.note})
  }
  if(connected)for(const p of posts){
   if(!Number.isFinite(p.at)||seen.has(p.n+'-'+p.postId))continue
-  items.push({t:p.at,n:p.n,text:p.title,type:p.type,state:'published',thumb:p.img?{kind:'image/jpeg',url:p.img,name:p.title}:null})
+  items.push({format:editorialFormat(p.type),t:p.at,n:p.n,text:p.title,type:p.type,state:'published',thumb:p.img?{kind:'image/jpeg',url:p.img,name:p.title}:null})
  }
  return items.sort((a,b)=>a.t-b.t).map((e,i)=>({...e,idx:i,key:local(e.t).slice(0,10),clock:local(e.t).slice(11)}))
 }
-const stateNames={failed:'Requer atenção',draft:'Rascunho',planned:'Planejado',scheduled:'Agendado',authorized:'Autorizado',published:'Publicado',overdue:'Reprogramar'}
+const stateNames={failed:'Não publicado',draft:'Rascunho',planned:'Planejado',scheduled:'Agendado',authorized:'Autorizado',published:'Publicado',overdue:'Reprogramar'}
 function moveCalendar(n){
  calAnchor=!n?datesBR.today():calMode==='week'?datesBR.add(calAnchor,n*7):datesBR.month(calAnchor,n)
  calendarPage()
@@ -108,42 +108,80 @@ function calendarPage(){
  }).join('')+'</div></div>'
  }).join('')
  }
- main.innerHTML=calHeading()+(items.length?feed(items):'<article class="emptyFeed">'+icon(history?'files':'calendar-clock')+'<h2>'+(history?'Nenhum post publicado':'Nenhum post previsto')+'</h2><p>'+(history?'Os posts sincronizados aparecem aqui.':'Escolha um dia livre no calendário ou agende pelo editor.')+'</p>'+(history?'':btn('Ver dias livres','scheduleView(2)','calendar-days'))+'</article>')+(missed.length?'<details class="missed"><summary>Datas passadas sem publicação ('+missed.length+')</summary>'+feed(missed)+'</details>':'')
+ main.innerHTML=calHeading()+(items.length?feed(items):'<article class="emptyFeed">'+icon(history?'files':'calendar-clock')+'<h2>'+(history?'Nenhum post publicado':'Nenhum post previsto')+'</h2><p>'+(history?'Os posts sincronizados aparecem aqui.':'Escolha um dia livre no calendário ou agende pelo editor.')+'</p>'+(history?'':btn('Ver dias livres','scheduleView(3)','calendar-days'))+'</article>')+(missed.length?'<details class="missed"><summary>Datas passadas sem publicação ('+missed.length+')</summary>'+feed(missed)+'</details>':'')
 }
 function eventDetails(i){
  const e=agendaItems[i];if(!e)return
  show(net[e.n]+' · '+esc(e.type),'<p>'+br(e.t)+' · '+stateNames[e.state]+'</p><div class="previewBox">'+media(e.thumb,true)+'<p>'+esc(e.text)+'</p></div>'+(e.id&&[0,2,5].includes(job(e.id)?.stage)&&!job(e.id)?.remote?btn('Editar publicação','openEvent('+i+')','pencil','primary'):''))
 }
 
+
 const editorialDays=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo']
+const editorialTypes={0:'Post',1:'Reels',3:'Story',4:'Carrossel'}
 const defaultEditorial=[
- [0,'08:30',3,'Enquete: qual sua maior dúvida sobre energia solar?'],[0,'12:00',0,'Economia na conta de luz · conteúdo comercial'],
- [1,'08:30',3,'Bastidores ou dica rápida'],[1,'19:00',1,'Reel: mito ou verdade sobre energia solar'],
- [2,'08:30',3,'Caixa de perguntas e respostas'],[2,'12:00',0,'Dica educativa sobre consumo e geração'],
- [3,'08:30',3,'Obra, equipe ou acompanhamento de instalação'],[3,'19:00',1,'Reel: bastidores de uma instalação ou antes/depois'],
- [4,'08:30',3,'Dúvida frequente ou depoimento autorizado'],[4,'18:30',0,'Benefício da energia solar para famílias e empresas'],
- [5,'09:00',3,'Bastidor leve ou interação'],[5,'11:00',1,'Reel curto: curiosidade, transformação ou identificação'],
- [6,'10:00',3,'Story leve: enquete ou novidade da próxima semana']
-].map(([day,time,type,topic],i)=>({id:'base-'+i,day,time,type,topic}))
-function editorialPlan(){return Array.isArray(data.editorialPlan)?data.editorialPlan:defaultEditorial}
+ [0,'08:30',3],[0,'12:00',0],
+ [1,'19:00',1],
+ [2,'08:30',3],[2,'12:00',4],
+ [3,'08:30',3],[3,'19:00',1],
+ [4,'08:30',3],[4,'18:30',0],
+ [5,'10:00',3]
+].map(([day,time,type],i)=>({id:'weekly-v2-'+i,day,time,type}))
+let editorialAnchor=''
+function editorialFormat(type){
+ const t=String(type||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+ return /carross|carousel|album/.test(t)?4:/reel/.test(t)?1:/stor/.test(t)?3:/feed|imagem|image|foto|photo|post/.test(t)?0:null
+}
+function editorialPlan(){
+ const p=data.editorialPlan
+ // Replace the original shipped template only; preserve individually customized schedules.
+ if(!Array.isArray(p)||p.length===13&&p.every((x,i)=>x.id==='base-'+i))return defaultEditorial
+ return p.filter(x=>Object.hasOwn(editorialTypes,x.type)&&x.day>=0&&x.day<7&&/^\d{2}:\d{2}$/.test(x.time))
+}
+function editorialMatches(plan,week,events){
+ const slots=plan.map(x=>({...x,date:datesBR.add(week,x.day)})).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time))
+ const used=new Set(),result=new Map()
+ const rank=e=>e.state==='published'?0:['scheduled','authorized','planned'].includes(e.state)?1:2
+ const eligible=events.filter(e=>e.n===0&&rank(e)<2)
+ for(const linked of [true,false]){
+  for(const x of slots){
+   if(result.has(x.id))continue
+   const candidates=eligible.filter(e=>!used.has(e)&&e.format===x.type&&e.key===x.date&&(linked?e.slotId===x.id&&e.slotDate===x.date:!e.slotId))
+   candidates.sort((a,b)=>rank(a)-rank(b)||Math.abs(when(x.date+'T'+x.time)-a.t)-Math.abs(when(x.date+'T'+x.time)-b.t))
+   if(candidates.length){used.add(candidates[0]);result.set(x.id,candidates[0])}
+  }
+ }
+ return result
+}
+function shiftEditorial(n){editorialAnchor=n?datesBR.add(editorialAnchor||datesBR.week(datesBR.today()),n*7):datesBR.week(datesBR.today());editorialPage()}
 function editorialPage(){
- const plan=editorialPlan()
- main.innerHTML=calHeading()+'<article class="editorialIntro"><div><span class="editorialKicker">PLANEJAMENTO EDITORIAL</span><h2>Uma semana de conteúdo com propósito</h2><p>Modelo recorrente editável, em horário de Brasília. Escolha uma ideia para preparar a publicação. O planejamento não envia conteúdo automaticamente.</p></div><div class="actions">'+btn('Novo horário','editEditorial()','plus','primary')+btn('Restaurar padrão','resetEditorial()','refresh-cw')+'</div></article>'+
- '<div class="publicationStats editorialStats">'+[[3,'Stories'],[1,'Reels'],[0,'Feed'],[4,'Carrosséis']].map(([t,name])=>'<article><span class="queueStatIcon">'+icon(typeIcon[t])+'</span><div><small>'+name+' por semana</small><strong>'+plan.filter(x=>x.type===t).length+'</strong></div></article>').join('')+'</div>'+
- '<div class="editorialWeek">'+editorialDays.map((day,d)=>'<article class="editorialDay"><div class="row between"><h2>'+day+'</h2><button aria-label="Adicionar horário" onclick="editEditorial(null,'+d+')">'+icon('plus')+'</button></div>'+plan.filter(x=>x.day===d).sort((a,b)=>a.time.localeCompare(b.time)).map(x=>'<div class="editorialSlot"><div class="row between"><span class="tag">'+icon(typeIcon[x.type])+types[x.type]+'</span><time>'+esc(x.time)+'</time></div><p>'+esc(x.topic)+'</p><div class="actions">'+btn('Preparar',"prepareEditorial('"+esc(x.id)+"')",'send','link')+btn('Editar',"editEditorial('"+esc(x.id)+"')",'pencil','link')+'</div></div>').join('')+'</article>').join('')+'</div><p class="muted">Horários iniciais para teste. Ajuste conforme alcance, retenção, compartilhamentos e atividade dos seguidores.</p>'
+ const plan=editorialPlan(),today=datesBR.today(),week=editorialAnchor||datesBR.week(today)
+ editorialAnchor=week;agendaItems=calendarItems()
+ const matched=editorialMatches(plan,week,agendaItems),done=plan.filter(x=>matched.get(x.id)?.state==='published').length,pending=plan.length-done
+ const range=datesBR.format(week,{day:'2-digit',month:'short'})+' – '+datesBR.format(datesBR.add(week,6),{day:'2-digit',month:'short',year:'numeric'})
+ main.innerHTML=calHeading()+
+ '<div class="weekSummary"><article class="weekProgress"><div class="row between"><div><small>Conclusão da semana</small><strong>'+done+' <em>/ '+plan.length+'</em></strong></div><span class="weekPercent">'+(plan.length?Math.round(done/plan.length*100):0)+'%</span></div><div class="weekTrack"><span style="width:'+(plan.length?done/plan.length*100:0)+'%"></span></div></article><article class="weekCount"><span class="weekStatusIcon complete">'+icon('circle-check')+'</span><div><small>Concluídos</small><strong>'+done+'</strong></div></article><article class="weekCount"><span class="weekStatusIcon waiting">'+icon('calendar-clock')+'</span><div><small>Pendentes</small><strong>'+pending+'</strong></div></article></div>'+
+ '<article class="weekPanel"><div class="weekToolbar"><div class="weekRange"><button aria-label="Semana anterior" onclick="shiftEditorial(-1)">'+icon('chevron-left')+'</button><div><h2>'+esc(range)+'</h2><small>Semana editorial</small></div><button aria-label="Próxima semana" onclick="shiftEditorial(1)">'+icon('chevron-right')+'</button>'+btn('Hoje','shiftEditorial(0)')+'</div><div class="actions">'+btn('Restaurar padrão','resetEditorial()','refresh-cw')+btn('Novo horário','editEditorial()','plus','primary')+'</div></div>'+
+ '<div class="weekLegend">'+[0,1,4,3].map(t=>'<span class="formatLegend fmt-'+t+'"><i></i>'+editorialTypes[t]+' <b>'+plan.filter(x=>x.type===t).length+'</b></span>').join('')+'</div>'+
+ '<div class="weekGrid">'+editorialDays.map((day,d)=>{
+ const date=datesBR.add(week,d),slots=plan.filter(x=>x.day===d).sort((a,b)=>a.time.localeCompare(b.time))
+ return '<div class="weekDay '+(date===today?'isToday':'')+'"><div class="weekDayHead"><span>'+day+'</span><strong>'+date.slice(-2)+'</strong><button aria-label="Adicionar horário em '+day+'" onclick="editEditorial(null,'+d+')">'+icon('plus')+'</button></div><div class="weekSlots">'+(slots.length?slots.map(x=>{
+ const e=matched.get(x.id),status=e?.state==='published'?'done':e?'scheduled':date<today?'missed':'pending',label=({done:'Concluído',scheduled:'Agendado',missed:'Não concluído',pending:'Pendente'})[status]
+ const action=e?'eventDetails('+e.idx+')':date<today?'editEditorial(\''+esc(x.id)+'\')':'prepareEditorial(\''+esc(x.id)+'\')'
+ return '<div class="weekSlot fmt-'+x.type+' '+status+'"><button class="weekSlotMain" onclick="'+action+'"><time>'+esc(x.time)+'</time><strong>'+icon(typeIcon[x.type])+editorialTypes[x.type]+'</strong><span class="slotState">'+icon(status==='done'?'circle-check':status==='scheduled'?'calendar-clock':'clock-3')+label+'</span></button><button class="weekSlotEdit" aria-label="Editar horário" onclick="editEditorial(\''+esc(x.id)+'\')">'+icon('pencil')+'</button></div>'
+ }).join(''):'<div class="weekFree">Livre</div>')+'</div></div>'
+ }).join('')+'</div></article>'
 }
 function editEditorial(id=null,day=0){
- const item=editorialPlan().find(x=>x.id===id)||{day,time:'12:00',type:0,topic:''}
- show(id?'Editar horário':'Novo horário','<form id="editorialForm"><label for="edDay">Dia da semana</label>'+select('edDay',editorialDays,item.day)+'<label for="edTime">Horário</label><input id="edTime" type="time" required value="'+esc(item.time)+'"><label for="edType">Formato</label><select id="edType">'+[0,1,4,3].map(t=>'<option value="'+t+'" '+(t===item.type?'selected':'')+'>'+types[t]+'</option>').join('')+'</select><label for="edTopic">Tema / ideia de conteúdo</label><textarea id="edTopic" required maxlength="300">'+esc(item.topic)+'</textarea><div class="actions"><button type="submit" class="primary">Salvar horário</button>'+(id?'<button type="button" id="edDelete">Excluir horário</button>':'')+'</div></form>')
- $('#editorialForm').onsubmit=async e=>{e.preventDefault();const topic=$('#edTopic').value.trim(),time=$('#edTime').value;if(!topic||!time)return toast('Preencha tema e horário.');data.editorialPlan=[...editorialPlan().filter(x=>x.id!==id),{id:id||uid(),day:+$('#edDay').value,time,type:+$('#edType').value,topic}];if(await persist()){close();editorialPage()}}
+ const item=editorialPlan().find(x=>x.id===id)||{day,time:'12:00',type:0}
+ show(id?'Editar horário':'Novo horário','<form id="editorialForm"><label for="edDay">Dia da semana</label>'+select('edDay',editorialDays,item.day)+'<label for="edTime">Horário</label><input id="edTime" type="time" required value="'+esc(item.time)+'"><label for="edType">Formato</label><select id="edType">'+[0,1,4,3].map(t=>'<option value="'+t+'" '+(t===item.type?'selected':'')+'>'+editorialTypes[t]+'</option>').join('')+'</select><div class="actions"><button type="submit" class="primary">Salvar horário</button>'+(id?'<button type="button" id="edDelete">Excluir horário</button>':'')+'</div></form>')
+ $('#editorialForm').onsubmit=async e=>{e.preventDefault();const time=$('#edTime').value;if(!time)return toast('Preencha o horário.');data.editorialPlan=[...editorialPlan().filter(x=>x.id!==id),{id:id||uid(),day:+$('#edDay').value,time,type:+$('#edType').value}];if(await persist()){close();editorialPage()}}
  if(id)$('#edDelete').onclick=async()=>{if(!confirm('Excluir este horário do planejamento?'))return;data.editorialPlan=editorialPlan().filter(x=>x.id!==id);if(await persist()){close();editorialPage()}}
 }
-async function resetEditorial(){if(!confirm('Restaurar o cronograma editorial padrão? Isso não altera posts agendados.'))return;data.editorialPlan=defaultEditorial.map(x=>({...x}));if(await persist())editorialPage()}
+async function resetEditorial(){if(!confirm('Restaurar o cronograma padrão? Isso não altera posts agendados.'))return;data.editorialPlan=defaultEditorial.map(x=>({...x}));if(await persist())editorialPage()}
 function prepareEditorial(id){
  const item=editorialPlan().find(x=>x.id===id);if(!item)return
  if((draft.caption||chosen||editing)&&!confirm('Iniciar uma publicação a partir deste horário? As alterações não salvas serão descartadas.'))return
- const today=datesBR.today(),week=datesBR.week(today)
- let date=datesBR.add(week,item.day)
- if(when(date+'T'+item.time)<=Date.now())date=datesBR.add(date,7)
- reset();draft={n:0,type:item.type,time:date+'T'+item.time,captionContext:item.topic,useAI:true,tone:'comercial'};go(1)
+ const date=datesBR.add(editorialAnchor||datesBR.week(datesBR.today()),item.day),time=date+'T'+item.time
+ if(date<datesBR.today())return toast('Selecione um horário desta semana ou de uma semana futura.')
+ reset();draft={n:0,type:item.type,time:when(time)>Date.now()?time:'',editorialSlot:id,editorialDate:date,useAI:true,tone:'comercial'};go(1)
 }
