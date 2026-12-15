@@ -158,23 +158,47 @@ function editorialMatches(plan,week,events){
  }
  return result
 }
+function dayReviewSignature(slots){return slots.map(x=>[x.id,x.type,x.time].join(':')).sort().join('|')}
+function dayReview(date,slots){
+ const r=data.editorialReviews?.[date]
+ return r&&r.signature===dayReviewSignature(slots)&&['approved','incomplete'].includes(r.status)?r.status:null
+}
+let dayReviewSaving=false
+function reviewEditorialDay(date){
+ const day=editorialDays[(datesBR.parse(date).getUTCDay()+6)%7],slots=editorialPlan().filter(x=>x.day===editorialDays.indexOf(day))
+ if(!slots.length||date>datesBR.today())return
+ const state=dayReview(date,slots)
+ show('Conferência do dia','<div class="dayReviewDialog"><p><b>'+esc(day)+' · '+esc(datesBR.format(date,{day:'2-digit',month:'long'}))+'</b></p><p>Confirme se todos os '+slots.length+' conteúdos previstos foram publicados. A conferência manual não altera o status da Meta.</p><div class="dayReviewChoices"><button class="reviewChoice approved" onclick="saveDayReview(\''+date+'\',\'approved\')">'+icon('circle-check')+'<span><b>Tudo publicado</b><small>Dia aprovado</small></span></button><button class="reviewChoice incomplete" onclick="saveDayReview(\''+date+'\',\'incomplete\')">'+icon('x')+'<span><b>Não foi tudo publicado</b><small>Dia não aprovado</small></span></button></div>'+(state?btn('Remover conferência',"saveDayReview('"+date+"',null)",'refresh-cw','link'):'')+'</div>')
+}
+async function saveDayReview(date,status){
+ if(dayReviewSaving||busy||!['approved','incomplete',null].includes(status)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>datesBR.today())return
+ const slots=editorialPlan().filter(x=>x.day===(datesBR.parse(date).getUTCDay()+6)%7)
+ if(!slots.length)return
+ dayReviewSaving=true
+ const reviews={...(data.editorialReviews||{})}
+ if(status)reviews[date]={status,signature:dayReviewSignature(slots),reviewedAt:Date.now()}
+ else delete reviews[date]
+ data.editorialReviews=reviews
+ try{if(await persist()){close();editorialPage();toast(status==='approved'?'Dia aprovado.':status==='incomplete'?'Dia não aprovado.':'Conferência removida.')}}finally{dayReviewSaving=false}
+}
 function shiftEditorial(n){editorialAnchor=n?datesBR.add(editorialAnchor||datesBR.week(datesBR.today()),n*7):datesBR.week(datesBR.today());editorialPage()}
 function editorialPage(){
  const plan=editorialPlan(),today=datesBR.today(),week=editorialAnchor||datesBR.week(today)
  editorialAnchor=week;agendaItems=calendarItems()
  const matched=editorialMatches(plan,week,agendaItems),done=plan.filter(x=>matched.get(x.id)?.state==='published').length,pending=plan.length-done
+ const workDays=editorialDays.map((_,d)=>({date:datesBR.add(week,d),slots:plan.filter(x=>x.day===d)})).filter(x=>x.slots.length),approved=workDays.filter(x=>dayReview(x.date,x.slots)==='approved').length,reviewed=workDays.filter(x=>dayReview(x.date,x.slots)).length
  const range=datesBR.format(week,{day:'2-digit',month:'short'})+' – '+datesBR.format(datesBR.add(week,6),{day:'2-digit',month:'short',year:'numeric'})
  main.innerHTML=calHeading()+
- '<div class="weekSummary"><article class="weekProgress"><div class="row between"><div><small>Conclusão da semana</small><strong>'+done+' <em>/ '+plan.length+'</em></strong></div><span class="weekPercent">'+(plan.length?Math.round(done/plan.length*100):0)+'%</span></div><div class="weekTrack"><span style="width:'+(plan.length?done/plan.length*100:0)+'%"></span></div></article><article class="weekCount"><span class="weekStatusIcon complete">'+icon('circle-check')+'</span><div><small>Concluídos</small><strong>'+done+'</strong></div></article><article class="weekCount"><span class="weekStatusIcon waiting">'+icon('calendar-clock')+'</span><div><small>Pendentes</small><strong>'+pending+'</strong></div></article></div>'+
+ '<div class="weekSummary"><article class="weekProgress"><div class="row between"><div><small>Publicações confirmadas</small><strong>'+done+' <em>/ '+plan.length+'</em></strong></div><span class="weekPercent">'+(plan.length?Math.round(done/plan.length*100):0)+'%</span></div><div class="weekTrack"><span style="width:'+(plan.length?done/plan.length*100:0)+'%"></span></div></article><article class="weekCount"><span class="weekStatusIcon complete">'+icon('circle-check')+'</span><div><small>Confirmados pela Meta</small><strong>'+done+'</strong></div></article><article class="weekCount"><span class="weekStatusIcon waiting">'+icon('calendar-clock')+'</span><div><small>Pendentes</small><strong>'+pending+'</strong></div></article><article class="weekCount weekReviewed"><span class="weekStatusIcon reviewed">'+icon('check-circle')+'</span><div><small>Dias aprovados</small><strong>'+approved+' <em>/ '+workDays.length+'</em></strong><small>'+reviewed+' conferidos</small></div></article></div>'+
  '<article class="weekPanel"><div class="weekToolbar"><div class="weekRange"><button aria-label="Semana anterior" onclick="shiftEditorial(-1)">'+icon('chevron-left')+'</button><div><h2>'+esc(range)+'</h2><small>Semana editorial</small></div><button aria-label="Próxima semana" onclick="shiftEditorial(1)">'+icon('chevron-right')+'</button>'+btn('Hoje','shiftEditorial(0)')+'</div><div class="actions">'+btn('Restaurar padrão','resetEditorial()','refresh-cw')+btn('Novo horário','editEditorial()','plus','primary')+'</div></div>'+
  '<div class="weekLegend">'+[0,1,4,3].map(t=>'<span class="formatLegend fmt-'+t+'"><i></i>'+editorialTypes[t]+' <b>'+plan.filter(x=>x.type===t).length+'</b></span>').join('')+'</div>'+
  '<div class="weekGrid">'+editorialDays.map((day,d)=>{
- const date=datesBR.add(week,d),slots=plan.filter(x=>x.day===d).sort((a,b)=>a.time.localeCompare(b.time))
- return '<div class="weekDay '+(date===today?'isToday':'')+'"><div class="weekDayHead"><span>'+day+'</span><strong>'+date.slice(-2)+'</strong><button aria-label="Adicionar horário em '+day+'" onclick="editEditorial(null,'+d+')">'+icon('plus')+'</button></div><div class="weekSlots">'+(slots.length?slots.map(x=>{
+ const date=datesBR.add(week,d),slots=plan.filter(x=>x.day===d).sort((a,b)=>a.time.localeCompare(b.time)),review=dayReview(date,slots),reviewLabel=review==='approved'?'Dia aprovado':review==='incomplete'?'Não aprovado':'Conferir dia'
+ return '<div class="weekDay '+(date===today?'isToday':'')+' '+(review?'review-'+review:'')+'"><div class="weekDayHead"><span>'+day+'</span><strong>'+date.slice(-2)+'</strong><button aria-label="Adicionar horário em '+day+'" onclick="editEditorial(null,'+d+')">'+icon('plus')+'</button></div><div class="weekSlots">'+(slots.length?slots.map(x=>{
  const e=matched.get(x.id),status=e?.state==='published'?'done':e?'scheduled':date<today?'missed':'pending',label=({done:'Concluído',scheduled:'Agendado',missed:'Não concluído',pending:'Pendente'})[status]
  const action=e?'eventDetails('+e.idx+')':date<today?'editEditorial(\''+esc(x.id)+'\')':'prepareEditorial(\''+esc(x.id)+'\')'
  return '<div class="weekSlot fmt-'+x.type+' '+status+'"><button class="weekSlotMain" onclick="'+action+'"><time>'+esc(x.time)+'</time><strong>'+icon(typeIcon[x.type])+editorialTypes[x.type]+'</strong><span class="slotState">'+icon(status==='done'?'circle-check':status==='scheduled'?'calendar-clock':'clock-3')+label+'</span></button><button class="weekSlotEdit" aria-label="Editar horário" onclick="editEditorial(\''+esc(x.id)+'\')">'+icon('pencil')+'</button></div>'
- }).join(''):'<div class="weekFree">Livre</div>')+'</div></div>'
+ }).join(''):'<div class="weekFree">Livre</div>')+'</div>'+(slots.length?'<div class="dayReviewFoot">'+(date<=today?'<button class="dayReviewButton '+(review||'unreviewed')+'" onclick="reviewEditorialDay(\''+date+'\')" title="Conferência manual do dia">'+icon(review==='approved'?'circle-check':review==='incomplete'?'x':'check')+'<span>'+reviewLabel+'</span></button>':'<span class="reviewFuture">Aguardando dia</span>')+'</div>':'')+'</div>'
  }).join('')+'</div></article>'
 }
 function editEditorial(id=null,day=0){
