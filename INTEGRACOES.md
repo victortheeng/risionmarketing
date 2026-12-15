@@ -40,7 +40,7 @@ Salve o ID público em **Integrações → Google Drive** ou em GOOGLE_CLIENT_ID
 
 ## Canva
 
-Crie uma integração no [Canva Developers](https://www.canva.com/developers/integrations/) com os escopos asset:read, asset:write, folder:read, folder:write, design:content:read e design:meta:read. Cadastre o retorno exato `https://risionmarketing.victorg250928.workers.dev/api/integrations/canva/callback`. Defina CANVA_CLIENT_ID e CANVA_CLIENT_SECRET no Worker de produção em Settings → Variables and Secrets. Salve o segredo como Secret e clique em Deploy.
+Crie uma integração no [Canva Developers](https://www.canva.com/developers/integrations/) com os escopos asset:read, asset:write, folder:read, design:content:read e design:meta:read. Cadastre o retorno exato `https://risionmarketing.victorg250928.workers.dev/api/integrations/canva/callback`. Defina CANVA_CLIENT_ID e CANVA_CLIENT_SECRET no Worker de produção em Settings → Variables and Secrets. Salve o segredo como Secret e clique em Deploy.
 
 Em **Integrações → Canva**, autorize sua conta. Abra a prévia de uma imagem e escolha **Enviar ao Canva**. O arquivo vai para os uploads da conta. Reconecte quando a sessão expirar. A disponibilidade para outros usuários depende das regras de distribuição do Canva.
 
