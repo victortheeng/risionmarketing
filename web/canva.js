@@ -20,7 +20,6 @@ function canvaPanel(){
 async function pauseCanva(){
  try{services.canvaSync=await request('integrations/canva/sync/pause',{method:'POST'});canvaPanel();toast('Sincronização pausada.')}catch(e){toast(e.message)}
 }
-async function cleanCanvaFolders(){}
 let canvaChecking=false
 async function checkCanvaFolder(){
  if(!ready||!services.canvaReady||document.hidden||canvaChecking)return
