@@ -82,19 +82,32 @@ function confirmPicker(){if(pickerSelection.length<2)return toast('Escolha pelo 
 function reorderMedia(i,d){readDraft();const ids=selectedIds();if(i+d<0||i+d>=ids.length)return;[ids[i],ids[i+d]]=[ids[i+d],ids[i]];const a=draft.altTexts||[];[a[i],a[i+d]]=[a[i+d],a[i]];draft.altTexts=a;setSelected(ids);editor()}
 function removeMedia(i){readDraft();const ids=selectedIds();ids.splice(i,1);draft.altTexts?.splice(i,1);setSelected(ids);editor()}
 function appearanceMode(){return localStorage.getItem('marketingAppearance')==='rision'?'rision':'solarviewer'}
+function themeForAppearance(mode){const t=localStorage.getItem('marketingTheme:'+mode);return t==='light'||t==='dark'?t:mode==='solarviewer'?'dark':'light'}
 function applyAppearance(mode=appearanceMode()){
- document.documentElement.dataset.appearance=mode
- document.documentElement.dataset.theme=document.documentElement.dataset.theme||'light'
- document.documentElement.dataset.accent=mode==='solarviewer'?'purple':'amber'
- if(typeof colors!=='undefined'){colors[0]=mode==='solarviewer'?'#a86cff':'#ff7b26';colors[1]=mode==='solarviewer'?'#818cf8':'#347cf1';colors[2]=mode==='solarviewer'?'#c4b5fd':'#8ebbe9'}
+ const root=document.documentElement,solar=mode==='solarviewer'
+ root.dataset.appearance=mode
+ root.dataset.theme=themeForAppearance(mode)
+ root.dataset.accent=solar?'purple':'amber'
+ const logo=$('.rision-lockup img'),art=$('.railBottom img')
+ if(logo)logo.src=solar?'rision-solar-purple.svg':'rision-solar.svg'
+ if(art)art.src=solar?'marketing-purple.svg':'marketing.svg'
+ if(typeof colors!=='undefined'){colors[0]=solar?'#a86cff':'#ff7b26';colors[1]=solar?'#818cf8':'#347cf1';colors[2]=solar?'#c4b5fd':'#8ebbe9'}
+ themeSwitch(false)
 }
 function appearancePanel(){
- const current=appearanceMode()
- show('Configurações de aparência','<div class="appearanceChoices">'+[['solarviewer','Padrão SolarViewer','Roxo e grafite','#a86cff','#101622'],['rision','Padrão do site','Laranja e azul-marinho','#ff9546','#11233b']].map(([k,label,desc,c,bg])=>'<button class="appearanceChoice" aria-pressed="'+(current===k)+'" onclick="setAppearance(\''+k+'\')"><div class="appearanceMock" style="--mock-accent:'+c+';--mock-side:'+bg+'"><span></span><div><b></b><i></i><i></i></div></div><strong>'+label+'</strong><small>'+desc+'</small></button>').join('')+'</div><p class="muted">A aparência muda toda a interface neste navegador. Os arquivos e as cores da marca permanecem intactos.</p>')
+ const current=appearanceMode(),mode=document.documentElement.dataset.theme
+ show('Configurações de aparência','<div class="appearanceChoices">'+[['solarviewer','SolarViewer CRM','Roxo e grafite','#a86cff','#101622'],['rision','Rision Marketing','Laranja e azul-marinho','#ff9546','#11233b']].map(([k,label,desc,c,bg])=>'<button class="appearanceChoice" aria-pressed="'+(current===k)+'" onclick="setAppearance(\''+k+'\')"><div class="appearanceMock" style="--mock-accent:'+c+';--mock-side:'+bg+'"><span></span><div><b></b><i></i><i></i></div></div><span class="appearanceName"><strong>'+label+'</strong>'+(current===k?icon('check-circle'):'')+'</span><small>'+desc+'</small></button>').join('')+'</div><div class="appearanceMode"><h3>Modo de exibição</h3><div class="appearanceModeOptions">'+['light','dark'].map(t=>'<button aria-pressed="'+(mode===t)+'" onclick="setAppearanceTheme(\''+t+'\')">'+icon(t==='dark'?'moon':'sun')+(t==='dark'?'Escuro':'Claro')+'</button>').join('')+'</div></div><p class="muted">Preferências por navegador. A identidade e os arquivos da marca não mudam.</p>')
+}
+function setAppearanceTheme(theme){
+ if(!['light','dark'].includes(theme))return
+ localStorage.setItem('marketingTheme:'+appearanceMode(),theme)
+ applyAppearance();appearancePanel()
 }
 function setAppearance(mode){
  if(!['solarviewer','rision'].includes(mode))return
- localStorage.setItem('marketingAppearance',mode);applyAppearance(mode);close();go(page,page===11?currentPath():subdir);toast('Aparência atualizada.')
+ localStorage.setItem('marketingAppearance',mode)
+ applyAppearance(mode)
+ appearancePanel()
 }
 applyAppearance()
 function brand(){
