@@ -12,7 +12,25 @@ themeSwitch(false)
 const folderIcons=['folder','video','layers-3','clapperboard','instagram','image','images','smartphone','film','circle-play','megaphone','palette','wallpaper','monitor','shirt','swatch-book','book-open','credit-card','id-card','files']
 const folderTones=['#2863C8','#E5661C','#7646C4','#C03268','#137A9F','#173764']
 const parentPath=path=>path.split('/').slice(0,-1).join('/')
-const filePath=a=>[a.cat,a.dir].filter(Boolean).join('/')
+// Reels is the sole destination for both current and legacy video folders.
+const canonicalMediaPath=path=>String(path||'').replace(/^Redes sociais\/V[ií]deos(?=\/|$)/i,'Redes sociais/Reels')
+const filePath=a=>canonicalMediaPath([a.cat,a.dir].filter(Boolean).join('/'))
+function unifyVideoFolders(state){
+ for(const a of state.assets||[]){
+  const before=[a.cat,a.dir].filter(Boolean).join('/'),after=canonicalMediaPath(before)
+  if(before!==after){const [cat,...parts]=after.split('/');a.cat=cat;a.dir=parts.join('/')}
+ }
+ if(Array.isArray(state.folders))state.folders=[...new Set(state.folders.map(canonicalMediaPath))]
+ if(Array.isArray(state.directories)){
+  const dirs=new Map()
+  for(const d of state.directories){
+   const path=canonicalMediaPath(d.path)
+   if(!dirs.has(path)||path===d.path)dirs.set(path,{...d,path,...(path!==d.path&&path==='Redes sociais/Reels'?{name:'Reels'}:{})})
+  }
+  state.directories=[...dirs.values()]
+ }
+ return state
+}
 const currentPath=()=>page===4?'':filePath({cat:page===3?'Posts':folder,dir:subdir})
 const inPath=(path,root)=>path===root||path.startsWith(root+'/')
 const validHex=s=>/^#[0-9a-f]{6}$/i.test(s)
@@ -22,18 +40,18 @@ function directoryList(){
   paths.add(name)
   for(const child of sub[i])paths.add(name+'/'+child)
  }
- for(const name of data.folders||[])paths.add(name)
- for(const path of [...(data.directories||[]).map(d=>d.path),...data.assets.map(filePath)]){
+ for(const name of data.folders||[])paths.add(canonicalMediaPath(name))
+ for(const path of [...(data.directories||[]).map(d=>canonicalMediaPath(d.path)),...data.assets.map(filePath)]){
   const parts=path.split('/')
   for(let i=1;i<=parts.length;i++)paths.add(parts.slice(0,i).join('/'))
  }
  return [...paths].filter(Boolean)
 }
 function directory(path){
- const d=data.directories?.find(x=>x.path===path)
+ const d=data.directories?.find(x=>x.path===path)||data.directories?.find(x=>canonicalMediaPath(x.path)===path)
  const i=folders.indexOf(path),leaf=path.split('/').at(-1)
  const fallback=['monitor','layers-3','wallpaper','shirt','credit-card','id-card'][[...sub[0],...sub[3]].indexOf(leaf)]
- return {name:d?.name||(path==='Posts'?'Biblioteca':leaf),symbol:folderIcons.includes(d?.symbol)?d.symbol:symbols[i]||fallback||'folder',tone:validHex(d?.tone)?d.tone:folderTones[i<0?0:[5,0,2,1,3][i]]}
+ return {name:path==='Redes sociais/Reels'?'Reels':d?.name||(path==='Posts'?'Biblioteca':leaf),symbol:folderIcons.includes(d?.symbol)?d.symbol:symbols[i]||fallback||'folder',tone:validHex(d?.tone)?d.tone:folderTones[i<0?0:[5,0,2,1,3][i]]}
 }
 function displayPath(path){
  const parts=path.split('/')
@@ -41,7 +59,7 @@ function displayPath(path){
 }
 const pathArg=path=>"'"+encodeURIComponent(path).replaceAll("'","%27")+"'"
 function visitDirectory(encoded){
- const path=decodeURIComponent(encoded)
+ const path=canonicalMediaPath(decodeURIComponent(encoded))
  const [root,...rest]=path.split('/'),idx=folders.indexOf(root)
  if(!root)return go(4)
  if(root==='Posts')return go(3,rest.join('/'))
