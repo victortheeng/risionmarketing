@@ -27,10 +27,25 @@ function publishingSnapshot(){
  '<div class="counts">'+[['notebook-pen','Rascunhos',data.queue.filter(q=>q.stage===0).length],['clock-3','Planejados',next.filter(q=>!q.owner&&!q.remote).length],['send','Agendados',next.filter(q=>q.owner||q.remote).length]].map(([i,name,n])=>'<div>'+icon(i)+'<strong>'+fmt(n)+'</strong>'+name+'</div>').join('')+'</div></div></article>'
 }
 function changeDays(n){days=n;dashboard()}
+// Fixed opening day in Brasilia. Keep publication timestamps intact for the calendar.
+function reportingPosts(rows,time=Date.now()){
+ const dayIndex=t=>Math.floor((t-10800000)/86400000)
+ const start=dayIndex(Date.parse('2026-12-14T00:00:00-03:00')),today=dayIndex(time)
+ const seen=new Set(),result=[]
+ for(const p of rows){
+  const key=p.n+':'+p.postId
+  if(p.postId&&seen.has(key))continue
+  seen.add(key)
+  const actual=p.at?dayIndex(p.at):today-p.d
+  const opening=p.n===0&&actual<start&&today>=start
+  result.push({...p,opening,d:today-(opening?start:actual)})
+ }
+ return result
+}
 function dashboard(){
-let records=connected?posts:[],now=records.filter(p=>p.d<days),prev=records.filter(p=>p.d>=days&&p.d<2*days),buckets=arr(days,j=>now.filter(p=>p.d===days-1-j)),labels=['Interações','Curtidas','Comentários','Publicações']
+let records=connected?reportingPosts(posts):[],now=records.filter(p=>p.d<days),prev=records.filter(p=>p.d>=days&&p.d<2*days),buckets=arr(days,j=>now.filter(p=>p.d===days-1-j)),labels=['Interações','Curtidas','Comentários','Publicações']
 main.innerHTML=heading('Visão geral',updating?'Buscando dados da Meta…':statusLabel(), '<div class="period">'+icon('calendar-days')+'<select aria-label="Período" onchange="changeDays(+this.value)">'+[7,30,90].map(d=>'<option value="'+d+'" '+(days===d?'selected':'')+'>Últimos '+d+' dias</option>').join('')+'</select></div>')+
-accountStrip()+'<div class="kpis">'+labels.map((l,i)=>{
+accountStrip()+(now.some(p=>p.opening)?'<p style="margin:0 0 16px;line-height:1.5">Saldo inicial de 14/12/2026 · Inclui publicações anteriores do Instagram e suas interações acumuladas. A tabela mostra as datas originais.</p>':'')+'<div class="kpis">'+labels.map((l,i)=>{
  let v=total(now,i),u=total(prev,i),r=u?(v/u-1)*100:0
  const symbol=['chart-column','heart','message-circle','files'][i]
  const spark=v?'<svg class="mini" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+line(buckets.map(b=>total(b,i)),'currentColor','trend'+i,true)+'</svg>':''
@@ -46,6 +61,6 @@ let series=net.map((_,i)=>buckets.map(b=>total(b.filter(p=>p.n===i),0))),max=Mat
 g.innerHTML='<div style="position:absolute;inset:0 9px 28px 39px">'+arr(5,i=>'<div style="position:absolute;top:'+25*i+'%;width:100%;border-top:1px dashed var(--line)"><span class="axis" style="right:102%;top:-9px">'+fmt(max*(4-i)/4)+'</span></div>').join('')+'<svg viewBox="0 0 100 100" preserveAspectRatio="none">'+series.map((a,j)=>line(a.map(x=>x/max),colors[j],'g'+j)).join('')+'</svg>'+arr(6,i=>'<span class="axis" style="top:106%;left:'+20*i+'%;transform:translateX(-'+i*20+'%)">'+date(day(Math.round((days-1)*(1-i/5))))+'</span>').join('')+'</div><div class="hint"></div>'
 g.onpointermove=e=>{let x=e.clientX-g.getBoundingClientRect().left,k=Math.max(0,Math.min(days-1,Math.round((x-39)/(g.clientWidth-48)*(days-1)))),h=$('.hint');h.style.left=Math.max(0,Math.min(x,g.clientWidth-144))+'px';h.innerHTML=date(day(days-1-k))+net.map((n,j)=>'<br>'+n+' · '+series[j][k]).join('')};g.onpointerleave=()=>$('.hint').innerHTML=''
 let types=[...new Set(now.map(p=>p.type))],sum=0,counts=types.map(t=>now.filter(p=>p.type===t).length),stops=counts.map((n,i)=>{let a=sum;sum+=100*n/now.length;return ['#ff7b26','#347cf1','#9664e9','#f55581','#ffbb49'][i%5]+' '+a+'% '+sum+'%'});$('#formats').innerHTML='<div class="donut" style="background:'+(stops.length>1?'conic-gradient('+stops.join(',')+')':stops.length?colors[0]:'#eee')+'"><div class="hole"><strong>'+now.length+'</strong>Publicações</div></div>'+types.map((t,i)=>'<div class="key">'+dot(i)+esc(t)+'<b>'+counts[i]+'</b><span>'+Math.round(100*counts[i]/now.length)+'%</span></div>').join('')
-function list(){$('#more').innerHTML=now.length>4?(all?'Mostrar menos':'Ver todas')+icon('chevron-right'):'';$('#list').innerHTML=now.length?'<div class="scroll"><table><tr><th>Publicação</th><th>Rede</th><th>Formato</th><th>Data</th><th>Curtidas</th><th>Comentários</th></tr>'+now.slice(0,all?undefined:4).map(p=>'<tr><td><div class="row">'+(p.img?'<img src="'+esc(p.img)+'" alt="">':'')+'<span>'+esc(p.title)+'</span></div></td><td><div class="row" style="--c:'+(p.n?'#2875ec':'#df417e')+'"><span style="color:var(--c);display:flex">'+icon(net[p.n].toLowerCase())+'</span>'+net[p.n]+'</div></td><td>'+esc(p.type)+'</td><td>'+date(day(p.d))+'</td><td>'+fmt(p.likes)+'</td><td>'+fmt(p.comments)+'</td></tr>').join('')+'</table></div>':'<p>Sem publicações nesse período.</p>'}
+function list(){$('#more').innerHTML=now.length>4?(all?'Mostrar menos':'Ver todas')+icon('chevron-right'):'';$('#list').innerHTML=now.length?'<div class="scroll"><table><tr><th>Publicação</th><th>Rede</th><th>Formato</th><th>Data</th><th>Curtidas</th><th>Comentários</th></tr>'+now.slice(0,all?undefined:4).map(p=>'<tr><td><div class="row">'+(p.img?'<img src="'+esc(p.img)+'" alt="">':'')+'<span>'+esc(p.title)+'</span></div></td><td><div class="row" style="--c:'+(p.n?'#2875ec':'#df417e')+'"><span style="color:var(--c);display:flex">'+icon(net[p.n].toLowerCase())+'</span>'+net[p.n]+'</div></td><td>'+esc(p.type)+'</td><td>'+(p.at?new Date(p.at).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):date(day(p.d)))+'</td><td>'+fmt(p.likes)+'</td><td>'+fmt(p.comments)+'</td></tr>').join('')+'</table></div>':'<p>Sem publicações nesse período.</p>'}
 $('#more').onclick=()=>{all=!all;list()};list()}
 function dot(i){return '<div class="dot" style="--c:'+['#ff7b26','#347cf1','#9664e9','#f55581','#ffbb49'][i%5]+'"></div>'}

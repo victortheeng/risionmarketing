@@ -74,7 +74,8 @@ export async function metaLogin({url,path,user,env,cookies,cookie,redirect,json,
 
  }
  if(path!=='meta/metrics'||owner!==user||!token||!/^\d+$/.test(ig))return json({},401)
- const [profile,media]=await Promise.all([instagramSummary(ig,get),get(ig+'/media',{fields:'caption,timestamp,media_product_type,media_type,media_url,thumbnail_url,like_count,comments_count',limit:100})])
- return json({profile,items:media.data})
+ const after=url.searchParams.get('after')
+ const [profile,media]=await Promise.all([after?null:instagramSummary(ig,get),get(ig+'/media',{fields:'caption,timestamp,media_product_type,media_type,media_url,thumbnail_url,like_count,comments_count',limit:100,...(after?{after}:{})})])
+ return json({profile,items:media.data,after:media.paging?.next?media.paging.cursors?.after:null})
  }catch{return callback?fail():json({error:'Renove o acesso ao Instagram.'},502)}
 }

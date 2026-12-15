@@ -94,7 +94,7 @@ export async function runMarketing(env){
      const at=Date.parse(p.timestamp||p.created_time),type=(p.media_type||p.attachments?.data?.[0]?.media_type||'').toLowerCase()
      items.push({n,at,d:Math.floor((now-10800000)/86400000)-Math.floor((at-10800000)/86400000),postId:p.id,title:p.caption||p.message||'Sem legenda',likes:p.like_count??p.likes?.summary?.total_count??0,comments:p.comments_count??p.comments?.summary?.total_count??0,type:p.media_product_type==='REELS'?'Reel':type.includes('video')?'Vídeo':/album|carousel/.test(type)?'Carrossel':/photo|image/.test(type)?'Imagem':'Outro'})
     }
-    after=items.at(-1)?.d<180&&res.paging?.next&&res.paging.cursors?.after
+    after=(!n||items.at(-1)?.d<180)&&res.paging?.next&&res.paging.cursors?.after
    }while(after&&Date.now()-now<16000)
    if(after)throw Error('Tempo')
    rows.push(...items);success++

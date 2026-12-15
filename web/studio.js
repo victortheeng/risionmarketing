@@ -168,7 +168,7 @@ async function sync(recent=false){
  d=Math.floor((Date.now()-10800000)/86400000)-Math.floor((at-10800000)/86400000)
  chunk.push({d,n,postId:item.id,at,title:item.message||item.caption||'Sem legenda',likes:item.like_count??item.likes?.summary.total_count??0,comments:item.comments_count??item.comments?.summary.total_count??0,type:item.media_product_type==='REELS'?'Reel':type.includes('video')?'Vídeo':/album|carousel/.test(type)?'Carrossel':/photo|image/.test(type)?'Imagem':'Outro',img:item.full_picture||item.thumbnail_url||item.media_url})
  }
- after=!partial&&d<180&&res.paging?.next&&res.paging.cursors?.after
+ after=!partial&&(!n||d<180)&&res.paging?.next&&res.paging.cursors?.after
  }while(after)
  if(partial)chunk.push(...posts.filter(p=>p.n===n&&!chunk.some(x=>x.postId===p.postId)))
  rows.push(...chunk);success++

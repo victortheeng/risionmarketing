@@ -317,7 +317,17 @@ async function syncUnified(){
  if(unifiedBusy||account||!services.metaSession||document.hidden)return
  unifiedBusy=true
  try{
-  const {profile,items}=await request('integrations/meta/metrics')
+  const path='integrations/meta/metrics'
+  let {profile,items,after}=await request(path)
+  const seen=new Set()
+  while(after){
+   if(account||!services.metaSession)return
+   if(seen.has(after))throw Error('Cursor repetido')
+   seen.add(after)
+   const next=await request(path+'?after='+encodeURIComponent(after))
+   items.push(...next.items)
+   after=next.after
+  }
   if(account||!services.metaSession)return
   igStats=profile
   posts=items.map(m=>{
