@@ -11,8 +11,8 @@ function accountStrip(){
  const ig=igStats,active=ig||account?.instagram_business_account
  const number=v=>Number.isFinite(v)?fmt(v):'—'
  const title=ig?.username?'@'+esc(ig.username):'Instagram'
- const info=ig?.denied?'Insights indisponíveis · Confira o acesso na Meta':active?'Desempenho do perfil':account?'Vincule uma conta profissional à página':'Conecte seu perfil para acompanhar os resultados'
- const control=account?'<button onclick="sync()" '+(updating?'disabled':'')+'>'+icon('refresh-cw')+(updating?'Atualizando…':'Atualizar')+'</button>':services.metaSession?btn('Atualizar','syncUnified()','refresh-cw'):services.server&&ig?'':btn(active?'Reconectar':'Conectar Instagram','settings()','arrow-up-right')
+ const info=unifiedError?(ig?'Últimos dados disponíveis · falha na atualização':unifiedError):ig?.denied?'Insights indisponíveis · Confira o acesso na Meta':active?'Desempenho do perfil':account?'Vincule uma conta profissional à página':'Conecte seu perfil para acompanhar os resultados'
+ const control=account?'<button onclick="sync()" '+(updating?'disabled':'')+'>'+icon('refresh-cw')+(updating?'Atualizando…':'Atualizar')+'</button>':(services.metaSession||services.server)?'<button onclick="syncUnified(true)" '+(unifiedBusy?'disabled':'')+'>'+icon('refresh-cw')+(unifiedBusy?'Atualizando…':'Atualizar')+'</button>'+(unifiedError?btn('Reconectar','settings()','arrow-up-right'):''):btn(active?'Reconectar':'Conectar Instagram','settings()','arrow-up-right')
  return '<div class="accountStrip"><div class="igIdentity"><span>'+icon('instagram')+'</span><div><strong>'+title+'</strong><small>'+info+'</small></div></div>'+
  (active?'<div class="profileStats">'+[['Seguidores',ig?.followers],['Alcance · 7 dias',ig?.reach],['Visualizações · 7 dias',ig?.views]].map(([label,v])=>'<div><small>'+label+'</small><b>'+number(v)+'</b></div>').join('')+'</div>':'')+control+'</div>'
 }
@@ -63,7 +63,7 @@ accountStrip()+(now.some(p=>p.opening)?'<p class="openingNote">Saldo inicial em 
  let v=total(now,i),u=total(prev,i),r=u?(v/u-1)*100:0
  const symbol=['chart-column','heart','message-circle','files'][i]
  const spark=v?'<svg class="mini" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+line(buckets.map(b=>total(b,i)),'currentColor','trend'+i,true)+'</svg>':''
- return '<div class="kpi"><div class="row"><span>'+icon(symbol)+'</span>'+l+'</div><div class="measure">'+fmt(v)+(u?'<span class="delta '+(r<0?'down':'')+'">'+(r>0?'+':'')+fmt(+r.toFixed(1))+'%</span>':'')+'</div>'+spark+'</div>'
+ return '<div class="kpi"><div class="row"><span>'+icon(symbol)+'</span>'+l+'</div><div class="measure">'+(connected?fmt(v):'—')+(u?'<span class="delta '+(r<0?'down':'')+'">'+(r>0?'+':'')+fmt(+r.toFixed(1))+'%</span>':'')+'</div>'+spark+'</div>'
 }).join('')+'</div><div class="charts"><article><div class="plotHead">'+headingIcon('chart-no-axes-combined','Interações por rede')+'<div class="plotMode"><button title="Linhas" aria-label="Linhas" aria-pressed="'+!barMode+'" onclick="setPlot(false)">'+icon('chart-no-axes-combined')+'</button><button title="Barras" aria-label="Barras" aria-pressed="'+barMode+'" onclick="setPlot(true)">'+icon('chart-column')+'</button></div></div><div class="legend">'+net.map((x,i)=>'<span>'+dot(i)+x+'</span>').join('')+'</div><div id="graph"></div></article><article>'+headingIcon('panels-top-left','Formatos publicados')+'<div id="formats"></div></article></div>'+publishingSnapshot()+'<article><div class="row between">'+headingIcon('files','Publicações recentes')+'<button class="link" id="more"></button></div><div id="list"></div></article>'
 if(!now.length){
  $('#graph').innerHTML='<div class="noGraph">'+'<div class="networkArt"><span>'+icon('instagram')+'</span><span>'+icon('facebook')+'</span></div>'+(connected?'Sem interações no período':'Aguardando dados das redes')+'</div>'
