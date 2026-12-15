@@ -21,7 +21,7 @@ export async function runMarketing(env){
   if(!r.ok)throw Error('Meta '+r.status)
   return r.json()
  }
- let ig=process.env.META_IG_ID
+ let ig=env.META_IG_ID
  async function instagram(){
   ig ||= (await meta(page,{fields:'instagram_business_account'})).instagram_business_account?.id
   if(!ig)throw Error('Instagram indisponível')
@@ -41,22 +41,40 @@ export async function runMarketing(env){
   if(!await save(row))return
   let change
   try{
-   const a=row.data.assets.find(a=>a.id===q.asset)
-   const file=a.url.match(/^\/api\/file\/([0-9a-f-]{36})$/i)?.[1]
-   if(!file||![0,1].includes(q.n)||![0,1,2,3].includes(q.type))throw Error('Formato')
-   const video=a.kind.startsWith('video/')
-   if((q.type===0&&video)||([1,2].includes(q.type)&&!video)||(q.n&&[1,3].includes(q.type)))throw Error('Formato')
+   const ids=Array.isArray(q.assets)?q.assets:[q.asset]
+   const assets=ids.map(id=>row.data.assets.find(a=>a.id===id))
+   if(!assets.length||assets.some(a=>!a)||![0,1].includes(q.n)||![0,1,2,3,4].includes(q.type))throw Error('Formato')
+   if(q.type===4?(q.n||assets.length<2||assets.length>10||new Set(ids).size!==ids.length||assets.some(a=>!a.kind.startsWith('image/'))):assets.length!==1)throw Error('Quantidade de mídias')
+   const a=assets[0],video=a.kind.startsWith('video/')
+   if((q.type===0&&video)||([1,2].includes(q.type)&&!video)||(q.n&&[1,3,4].includes(q.type)))throw Error('Formato')
    const caption=q.caption||''
-   let result
-   if(!q.container){
+   const signed=async(i)=>{
+    const path=q.publishFiles?.[i]||assets[i].url,file=path.match(/^\/api\/file\/([0-9a-f-]{36})$/i)?.[1]
+    if(!file)throw Error('Arquivo')
     const {signedURL}=await store('/storage/v1/object/sign/rision-marketing/'+uid+'/'+file,{expiresIn:1800},'POST')
     if(!signedURL?.startsWith('/object/sign/'))throw Error('Arquivo')
-    const url=db+'/storage/v1'+signedURL
-    if(q.n)result=await meta(page+(video?'/videos':'/photos'),video?{file_url:url,description:caption}:{url,message:caption},true)
-    else{
-     const media=await meta(await instagram()+'/media',{[video?'video_url':'image_url']:url,...(q.type===3?{media_type:'STORIES'}:video?{media_type:'REELS',caption}:{caption})},true)
-     if(!media.id)throw Error('Mídia')
+    return db+'/storage/v1'+signedURL
+   }
+   let result
+   if(!q.container){
+    if(q.type===4){
+     const children=[],id=await instagram()
+     for(let i=0;i<assets.length;i++){
+      const child=await meta(id+'/media',{image_url:await signed(i),is_carousel_item:'true'},true)
+      if(!child.id)throw Error('Item do carrossel')
+      children.push(child.id)
+     }
+     const media=await meta(id+'/media',{media_type:'CAROUSEL',children:children.join(','),caption},true)
+     if(!media.id)throw Error('Carrossel')
      q.container=media.id
+    }else{
+     const url=await signed(0)
+     if(q.n)result=await meta(page+(video?'/videos':'/photos'),video?{file_url:url,description:caption}:{url,message:caption},true)
+     else{
+      const media=await meta(await instagram()+'/media',{[video?'video_url':'image_url']:url,...(q.type===3?{media_type:'STORIES'}:video?{media_type:'REELS',caption,share_to_feed:String(q.shareToFeed!==false)}:{caption})},true)
+      if(!media.id)throw Error('Mídia')
+      q.container=media.id
+     }
     }
    }
    if(!q.n){
