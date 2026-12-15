@@ -2,6 +2,17 @@ import {instagramSummary} from '../../web/instagram.js'
 export const config={schedule:"* * * * *"}
 const db='https://qiankajzbttdkkesbeea.supabase.co'
 const graph='https://graph.facebook.com/v25.0/'
+function igHandles(raw){return [...new Set(String(raw||'').split(/[\s,;]+/).filter(Boolean).map(x=>x.replace(/^@/,'')))]}
+function igOptions(q,childIndex=null){
+ const out={}
+ if(q.n||q.type===3)return out
+ if(childIndex!==null){const alt=q.altTexts?.[childIndex]?.trim();if(alt)out.alt_text=alt.slice(0,1000);return out}
+ if(/^\d+$/.test(q.locationId||''))out.location_id=q.locationId
+ const handles=igHandles(q.collaborators);if(handles.length)out.collaborators=JSON.stringify(handles)
+ if(q.type===0&&q.altTexts?.[0]?.trim())out.alt_text=q.altTexts[0].trim().slice(0,1000)
+ if(q.type===1&&q.thumbOffset!==''&&q.thumbOffset!=null&&Number.isFinite(+q.thumbOffset)&&+q.thumbOffset>=0)out.thumb_offset=String(Math.round(+q.thumbOffset*1000))
+ return out
+}
 const due=q=>Date.parse(q.time+'-03:00')
 export default async function run(){return runMarketing(process.env)}
 export async function runMarketing(env){
@@ -9,7 +20,7 @@ export async function runMarketing(env){
  if(CONTEXT&&CONTEXT!=='production'||!key||!token||!/^\d+$/.test(page)||!/^[-0-9a-f]{36}$/i.test(uid))return
  const table='/rest/v1/rision_workspaces?user_id=eq.'+uid
  async function store(path,body,method='PATCH'){
-  const r=await fetch(db+path,{headers:{apikey:key,'Content-Type':'application/json',Prefer:'return=representation'},method:body?method:'GET',body:JSON.stringify(body),signal:AbortSignal.timeout(5000)})
+  const r=await fetch(db+path,{headers:{apikey:key,...(key.startsWith('eyJ')?{Authorization:'Bearer '+key}:{}),'Content-Type':'application/json',Prefer:'return=representation'},method:body?method:'GET',body:JSON.stringify(body),signal:AbortSignal.timeout(5000)})
   if(!r.ok)throw Error('Supabase '+r.status)
   return r.json()
  }
@@ -17,9 +28,9 @@ export async function runMarketing(env){
  const save=async row=>(await store(table+'&version=eq.'+row.version,{data:row.data,version:crypto.randomUUID()})).length
  async function meta(path,args={},send=false){
   const p=new URLSearchParams(args)
-  const r=await fetch(graph+path+(send?'':'?'+p),{method:send?'POST':'GET',headers:{Authorization:'Bearer '+token},body:send?p:undefined,signal:AbortSignal.timeout(6500)})
-  if(!r.ok)throw Error('Meta '+r.status)
-  return r.json()
+  const r=await fetch(graph+path+(send?'':'?'+p),{method:send?'POST':'GET',headers:{Authorization:'Bearer '+token},body:send?p:undefined,signal:AbortSignal.timeout(12000)})
+  const result=await r.json();if(!r.ok||result.error){const code=result.error?.code||r.status,sub=result.error?.error_subcode;throw Error('Meta '+code+(sub?' / '+sub:'')+' · '+String(result.error?.error_user_msg||result.error?.message||'Falha na API').slice(0,240))}
+  return result
  }
  let ig=env.META_IG_ID
  async function instagram(){
@@ -33,7 +44,7 @@ export async function runMarketing(env){
  const q=row.data.queue.filter(x=>x.stage===2&&x.server===true&&x.owner===page&&!x.remote&&!x.native&&due(x)<=now).sort((a,b)=>due(a)-due(b))[0]
  if(q){
   if(now-due(q)>(q.container?1800000:300000)){
-   Object.assign(q,{stage:0,server:false,note:'Prazo de envio expirado. Confira e reagende.'})
+   Object.assign(q,{stage:5,server:false,note:'Prazo de envio expirado. Confira e reagende.'})
    await save(row);return
   }
   const claim=crypto.randomUUID()
@@ -60,18 +71,18 @@ export async function runMarketing(env){
     if(q.type===4){
      const children=[],id=await instagram()
      for(let i=0;i<assets.length;i++){
-      const child=await meta(id+'/media',{image_url:await signed(i),is_carousel_item:'true'},true)
+      const child=await meta(id+'/media',{image_url:await signed(i),is_carousel_item:'true',...igOptions(q,i)},true)
       if(!child.id)throw Error('Item do carrossel')
       children.push(child.id)
      }
-     const media=await meta(id+'/media',{media_type:'CAROUSEL',children:children.join(','),caption},true)
+     const media=await meta(id+'/media',{media_type:'CAROUSEL',children:children.join(','),caption,...igOptions(q)},true)
      if(!media.id)throw Error('Carrossel')
      q.container=media.id
     }else{
      const url=await signed(0)
      if(q.n)result=await meta(page+(video?'/videos':'/photos'),video?{file_url:url,description:caption}:{url,message:caption},true)
      else{
-      const media=await meta(await instagram()+'/media',{[video?'video_url':'image_url']:url,...(q.type===3?{media_type:'STORIES'}:video?{media_type:'REELS',caption,share_to_feed:String(q.shareToFeed!==false)}:{caption})},true)
+      const media=await meta(await instagram()+'/media',{[video?'video_url':'image_url']:url,...(q.type===3?{media_type:'STORIES'}:video?{media_type:'REELS',caption,share_to_feed:String(q.shareToFeed!==false),...igOptions(q)}:{caption,...igOptions(q)})},true)
       if(!media.id)throw Error('Mídia')
       q.container=media.id
      }
@@ -86,7 +97,7 @@ export async function runMarketing(env){
    }
    if(result?.id)change={stage:3,publishedAt:Date.now(),remote:result.post_id||result.id,note:'Publicado pela Meta'}
    if(!change)throw Error('Resposta')
-  }catch{change={stage:0,server:false,note:'Envio não confirmado. Confira a rede antes de reagendar.'}}
+  }catch(e){change={stage:5,server:false,note:'Envio não confirmado · '+String(e.message||'Confira a rede antes de reagendar.').replace(/https?:\/\/[^\s]+/g,'[URL]').slice(0,300)}}
   for(let i=0;i<3;i++){
    const latest=await read(),target=latest.data.queue.find(x=>x.claim===claim)
    if(!target)return
