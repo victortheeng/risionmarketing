@@ -1,4 +1,5 @@
 import app from './app.mjs'
+export {CanvaSync} from './canva-sync.mjs'
 import {integrations} from './integrations.mjs'
 import {runMarketing} from './netlify/functions/marketing.mjs'
 export default {
