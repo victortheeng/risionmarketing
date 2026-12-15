@@ -5,7 +5,7 @@ export async function metaLogin({url,path,user,env,cookies,cookie,redirect,json,
  const secret=env('META_APP_SECRET'),redirect_uri=url.origin+'/api/integrations/meta/callback'
  const fail=()=>redirect('/?meta=error')
  if(path==='meta/logout'&&post){cookie('meta','',0);return json({})}
- if(!secret)return fail()
+ if(!secret&&path!=='meta/metrics')return fail()
  if(path==='meta/start'){
   const state=crypto.randomUUID()
   cookie('meta-state',user+'~'+state,600)
@@ -14,9 +14,10 @@ export async function metaLogin({url,path,user,env,cookies,cookie,redirect,json,
  const callback=path==='meta/callback'
  let [owner,ig,token]=(cookies['__Host-rision-meta']||'').split('~')
  async function get(p,args={},auth=token){
-  const r=await fetch(graph+p+'?'+new URLSearchParams(args),{headers:{Authorization:'Bearer '+auth}})
-  if(!r.ok)throw Error('Meta')
-  return r.json()
+  const r=await fetch(graph+p+'?'+new URLSearchParams(args),{headers:{Authorization:'Bearer '+auth},signal:AbortSignal.timeout(15000)})
+  const result=await r.json().catch(()=>({}))
+  if(!r.ok||result.error){const code=Number(result.error?.code||r.status),sub=Number(result.error?.error_subcode||0);throw Object.assign(Error('Meta '+code+(sub?' / '+sub:'')),{metaCode:code,metaSubcode:sub})}
+  return result
  }
  try{
  if(callback){
@@ -73,9 +74,27 @@ export async function metaLogin({url,path,user,env,cookies,cookie,redirect,json,
   return redirect('/?meta='+(!basic?'permission':sawProfile?'other':checked.size?'unreadable':'empty'))
 
  }
- if(path!=='meta/metrics'||owner!==user||!token||!/^\d+$/.test(ig))return json({},401)
- const after=url.searchParams.get('after')
- const [profile,media]=await Promise.all([after?null:instagramSummary(ig,get),get(ig+'/media',{fields:'caption,timestamp,media_product_type,media_type,media_url,thumbnail_url,like_count,comments_count',limit:100,...(after?{after}:{})})])
- return json({profile,items:media.data,after:media.paging?.next?media.paging.cursors?.after:null})
+ if(path!=='meta/metrics')return json({},404)
+ const after=url.searchParams.get('after'),source=url.searchParams.get('source')
+ const serverAllowed=user===env('RISION_OWNER_ID')&&!!(env('META_PAGE_TOKEN')&&env('META_PAGE_ID'))
+ const sessionAllowed=owner===user&&!!token&&/^\d+$/.test(ig)
+ const candidates=[...(serverAllowed?[{mode:'server',auth:env('META_PAGE_TOKEN')}]:[]),...(sessionAllowed?[{mode:'session',auth:token,id:ig}]:[])].filter(x=>!after||!source||x.mode===source)
+ if(!candidates.length)return json({error:'Conecte novamente o Instagram em Integrações.',code:'META_SESSION_REQUIRED'},401)
+ let errors=[]
+ for(const c of candidates){
+  try{
+   const read=(p,args)=>get(p,args,c.auth)
+   const accountId=c.id||env('META_IG_ID')||(await read(env('META_PAGE_ID'),{fields:'instagram_business_account'})).instagram_business_account?.id
+   if(!/^\d+$/.test(accountId||''))throw Error('Perfil não vinculado')
+   // Verify the server token belongs to the intended Instagram profile, including later pages.
+   const identity=await read(accountId,{fields:'username'})
+   if(identity.username?.toLowerCase()!=='rision.solar')throw Error('Perfil diferente de @rision.solar')
+   const [profile,media]=await Promise.all([after?null:instagramSummary(accountId,read),read(accountId+'/media',{fields:'caption,timestamp,media_product_type,media_type,media_url,thumbnail_url,like_count,comments_count',limit:100,...(after?{after}:{})})])
+   if(!Array.isArray(media.data))throw Error('Resposta de mídia inválida')
+   return json({profile:profile?{...profile,username:identity.username}:null,items:media.data,after:media.paging?.next?media.paging.cursors?.after:null,source:c.mode})
+  }catch(e){errors.push(c.mode+': '+(e.metaCode?'Meta '+e.metaCode+(e.metaSubcode?' / '+e.metaSubcode:''):e.name==='TimeoutError'?'tempo limite':String(e.message||'Falha').startsWith('Perfil')?e.message:'falha de leitura'))}
+ }
+ return json({error:'Instagram indisponível ('+errors.join(' · ')+'). Confira a autorização em Integrações.',code:'META_READ_FAILED'},502)
+
  }catch{return callback?fail():json({error:'Renove o acesso ao Instagram.'},502)}
 }
