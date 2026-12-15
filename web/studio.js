@@ -79,8 +79,8 @@ function pickMedia(id){
  renderPicker()
 }
 function confirmPicker(){if(pickerSelection.length<2)return toast('Escolha pelo menos duas imagens.');setSelected(pickerSelection);go(1)}
-function reorderMedia(i,d){readDraft();const ids=selectedIds();if(i+d<0||i+d>=ids.length)return;[ids[i],ids[i+d]]=[ids[i+d],ids[i]];setSelected(ids);editor()}
-function removeMedia(i){readDraft();const ids=selectedIds();ids.splice(i,1);setSelected(ids);editor()}
+function reorderMedia(i,d){readDraft();const ids=selectedIds();if(i+d<0||i+d>=ids.length)return;[ids[i],ids[i+d]]=[ids[i+d],ids[i]];const a=draft.altTexts||[];[a[i],a[i+d]]=[a[i+d],a[i]];draft.altTexts=a;setSelected(ids);editor()}
+function removeMedia(i){readDraft();const ids=selectedIds();ids.splice(i,1);draft.altTexts?.splice(i,1);setSelected(ids);editor()}
 function brand(){
  if(page===4){main.innerHTML=heading('Identidade visual','Rision Solar',btn('Exportar','exportDialog()','cloud-download')+btn('Nova pasta','addFolder()','folder-plus','primary'))+'<article><div class="row between"><h2>Paleta de cores</h2>'+btn('Nova cor','addColor()','plus','link')+'</div><div class="swatches">'+data.colors.map((c,i)=>'<div><button class="colorChip" aria-label="Editar cor '+esc(c)+'" style="background:'+esc(c)+'" onclick="addColor('+i+')"></button><div class="row">'+btn(c.toUpperCase(),'copyColor('+i+')','copy')+btn('','color('+i+')','x')+'</div></div>').join('')+'</div></article><br><h2>Materiais da marca</h2>'+folderCards('')+'<article><details><summary>Orientações da marca</summary><textarea id="guide" placeholder="Tipografia e tom de voz">'+esc(data.guide)+'</textarea>'+btn('Salvar',"saveGuide()",'check')+'</details></article>';return}
  directoryPage()
@@ -91,10 +91,26 @@ async function color(i,v){if(v)data.colors[i]=v;else if(confirm('Excluir esta co
 async function copyColor(i){try{await navigator.clipboard.writeText(data.colors[i].toUpperCase());toast('Cor copiada')}catch{toast('Não foi possível copiar.')}}
 let draft={}
 chosen=draft.asset;editing=draft.id
-function readDraft(){if(!$('#caption'))return;draft={asset:chosen,assets:selectedIds(),id:editing,n:+$('#network').value,type:+$('#format').value,caption:$('#caption').value,time:$('#when')?.value||'',useAI:$('#useAI')?.checked??true,tone:$('#captionTone')?.value||'profissional',captionContext:$('#captionContext')?.value||'',shareToFeed:$('#shareToFeed')?.checked??true};localStorage.setItem(workKey('composer'),JSON.stringify(draft))}
+function readDraft(){if(!$('#caption'))return;draft={asset:chosen,assets:selectedIds(),id:editing,n:+$('#network').value,type:+$('#format').value,caption:$('#caption').value,time:$('#when')?.value||'',useAI:$('#useAI')?.checked??true,tone:$('#captionTone')?.value||'profissional',captionContext:$('#captionContext')?.value||'',shareToFeed:$('#shareToFeed')?.checked??true,locationId:$('#locationId')?.value.trim()||'',collaborators:$('#collaborators')?.value.trim()||'',thumbOffset:$('#thumbOffset')?.value||'',altTexts:Array.from(document.querySelectorAll('[data-alt-index]')).map(el=>el.value)};localStorage.setItem(workKey('composer'),JSON.stringify(draft))}
 function reset(){draft={};editing=chosen=null;localStorage.removeItem(workKey('composer'))}
-function edit(id){let q=job(id);if(!q)return;if(q.stage>=3||q.remote||q.container&&q.stage===2)return show(q.stage===2?'Agendado na rede':'Publicação','<p>'+esc(q.caption)+'</p><p>'+esc(q.note||'')+'</p>'+btn('Duplicar',"duplicate('"+id+"')",'copy'));draft={...q};editing=id;chosen=q.asset;go(1)}
+function edit(id){let q=job(id);if(!q)return;if([3,4].includes(q.stage)||q.remote||q.container&&q.stage===2)return show(q.stage===2?'Agendado na rede':'Publicação','<p>'+esc(q.caption)+'</p><p>'+esc(q.note||'')+'</p>'+btn('Duplicar',"duplicate('"+id+"')",'copy'));draft={...q};editing=id;chosen=q.asset;go(1)}
 function duplicate(id){draft={...job(id),time:''};editing=null;chosen=draft.asset;go(1)}
+function igHandles(raw){return [...new Set(String(raw||'').split(/[\s,;]+/).filter(Boolean).map(x=>x.replace(/^@/,'')))]}
+function igOptions(q,childIndex=null){
+ const out={}
+ if(q.n||q.type===3)return out
+ if(childIndex!==null){const alt=q.altTexts?.[childIndex]?.trim();if(alt)out.alt_text=alt.slice(0,1000);return out}
+ if(/^\d+$/.test(q.locationId||''))out.location_id=q.locationId
+ const handles=igHandles(q.collaborators);if(handles.length)out.collaborators=JSON.stringify(handles)
+ if(q.type===0&&q.altTexts?.[0]?.trim())out.alt_text=q.altTexts[0].trim().slice(0,1000)
+ if(q.type===1&&q.thumbOffset!==''&&q.thumbOffset!=null&&Number.isFinite(+q.thumbOffset)&&+q.thumbOffset>=0)out.thumb_offset=String(Math.round(+q.thumbOffset*1000))
+ return out
+}
+function publicationOptions(){
+ if(draft.n||draft.type===3)return ''
+ const ids=selectedIds()
+ return '<details class="advancedPublish" open><summary>'+icon('settings')+' Personalização do Instagram</summary><div class="advancedGrid"><div><label for="locationId">Localização (ID Meta)</label><input id="locationId" inputmode="numeric" maxlength="30" placeholder="Opcional · ID do local" value="'+esc(draft.locationId)+'"><small>Use o ID de uma página/local válido da Meta.</small></div><div><label for="collaborators">Colaboradores</label><input id="collaborators" maxlength="180" placeholder="@perfil, @parceiro" value="'+esc(draft.collaborators)+'"><small>Convites dependem da aceitação e elegibilidade na rede.</small></div>'+(draft.type===1?'<div><label for="thumbOffset">Capa do Reel · segundo do vídeo</label><input id="thumbOffset" type="number" min="0" step="0.1" placeholder="Automática" value="'+esc(draft.thumbOffset)+'"><small>Escolha o quadro do vídeo usado como miniatura.</small></div>':'')+'</div>'+([0,4].includes(draft.type)?ids.map((id,i)=>'<label for="alt'+i+'">Texto alternativo'+(draft.type===4?' · imagem '+(i+1):'')+'</label><input id="alt'+i+'" data-alt-index="'+i+'" maxlength="1000" placeholder="Descreva a imagem para acessibilidade" value="'+esc(draft.altTexts?.[i])+'">').join(''):'')+'<p class="muted">Música licenciada, figurinhas interativas e outros recursos exclusivos do aplicativo devem ser finalizados no Instagram.</p></details>'
+}
 function editor(){
  draft.n=draft.n||0;draft.type=validType(draft.n,draft.type)
  setSelected(selectedIds().filter(id=>matchesFormat(byId(id),draft.n,draft.type)))
@@ -106,14 +122,14 @@ function editor(){
  (ids.length?'<div class="selectedMedia">'+ids.map((id,k)=>'<div class="selectedItem">'+media(byId(id))+'<span><b>'+(k+1)+'.</b> '+esc(byId(id)?.name)+'</span>'+(multi?btn('↑','reorderMedia('+k+',-1)')+btn('↓','reorderMedia('+k+',1)'):'')+btn('','removeMedia('+k+')','x')+'</div>').join('')+'</div>':'')+
  '<div class="composerStep"><span>02</span><div><h2>Legenda e ajustes</h2><p>Personalize a comunicação</p></div></div><div id="captionArea"><div class="row between"><label for="caption">Legenda</label>'+btn('Sugerir legenda','suggest(true)','sparkles','link ai')+'</div><div class="captionOptions"><label class="aiToggle"><input type="checkbox" id="useAI" '+(draft.useAI!==false?'checked':'')+'> Usar inteligência artificial</label><select id="captionTone" aria-label="Tom da legenda">'+['profissional','educativo','comercial','descontraído'].map(t=>'<option '+(draft.tone===t?'selected':'')+'>'+t+'</option>').join('')+'</select></div><input id="captionContext" maxlength="300" placeholder="Tema ou informação extra (opcional)" value="'+esc(draft.captionContext)+'"><textarea id="caption" maxlength="2200" placeholder="Escreva sua legenda ou gere uma sugestão…">'+esc(draft.caption)+'</textarea><div class="row between muted"><span id="generation"></span><span id="captionCount"></span></div></div>'+
  (draft.type===1?'<label class="aiToggle"><input type="checkbox" id="shareToFeed" '+(draft.shareToFeed!==false?'checked':'')+'> Exibir Reel também no feed</label>':'')+
- '<div class="composerStep"><span>03</span><div><h2>Publicação</h2><p>Envie agora ou escolha um horário</p></div></div><div class="mode">'+btn('Publicar agora','setMode(false)','send')+btn('Agendar','setMode(true)','calendar-clock')+'</div><div id="timeArea"></div><div class="actions between">'+btn('Salvar rascunho','commit(0)','notebook-pen')+'<button class="primary" id="submitPost"></button></div><p id="note"></p>'+(editing?btn('Excluir da fila','removeJob()','trash-2','link'):'')+'</article>'+
+ publicationOptions()+ '<div class="composerStep"><span>03</span><div><h2>Publicação</h2><p>Envie agora ou escolha um horário</p></div></div><div class="mode">'+btn('Publicar agora','setMode(false)','send')+btn('Agendar','setMode(true)','calendar-clock')+'</div><div id="timeArea"></div><div class="actions between">'+btn('Salvar rascunho','commit(0)','notebook-pen')+'<button class="primary" id="submitPost"></button></div><p id="note"></p>'+(editing?btn('Excluir da fila','removeJob()','trash-2','link'):'')+'</article>'+
  '<article class="publicationPreview"><h2>Prévia da publicação</h2><div class="previewBox"><div class="row" id="author"></div><div class="previewMedia">'+(a?media(a,true):empty('Escolha uma imagem ou vídeo','image'))+(multi&&ids.length?'<div class="previewNav">'+ids.map((id,k)=>'<button type="button" aria-label="Página '+(k+1)+'" onclick="previewSlide('+k+')" '+(k===0?'aria-pressed="true"':'')+'>'+(k+1)+'</button>').join('')+'</div>':'')+'</div><p id="copy"></p></div></article></div>'
  main.oninput=e=>{if(e.target.id!=='format'&&e.target.id!=='network')preview()}
  setMode(scheduled)
  $('#format').onchange=()=>changeFormat(+$('select#format').value)
  $('#network').onchange=()=>{readDraft();draft.type=validType(draft.n,draft.type);setSelected([]);editor()}
 }
-function changeFormat(t){const prev=draft.type;readDraft();draft.type=validType(draft.n,t);if(prev!==draft.type)setSelected([]);editor()}
+function changeFormat(t){const prev=draft.type;readDraft();draft.type=validType(draft.n,t);if(prev!==draft.type){setSelected([]);draft.altTexts=[];draft.thumbOffset=''}editor()}
 function previewSlide(k){const a=byId(selectedIds()[k]);if(!a)return;const parent=$('.previewMedia');parent.querySelector('img,video')?.remove();parent.insertAdjacentHTML('afterbegin',media(a,true));parent.querySelectorAll('.previewNav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)))}
 function preview(){
  readDraft()
@@ -134,14 +150,27 @@ function setMode(scheduled){
 async function removeJob(){if(!confirm('Remover da fila?'))return;data.queue=data.queue.filter(q=>q.id!==editing);if(await persist()){reset();go(2)}}
 function tag(q){return '<span class="tag">'+icon(typeIcon[q.type])+types[q.type]+'</span>'}
 function board(){
- const lanes=['Rascunhos','Agendados','Publicados'],symbols=['notebook-pen','calendar-clock','circle-check']
- main.innerHTML=heading('Publicações','Rision Solar','')+'<div class="board">'+lanes.map((s,i)=>{
- let items=data.queue.filter(q=>(q.stage===3?2:[2,4].includes(q.stage)?1:0)===i)
- if(i===1)items.sort((a,b)=>when(a.time)-when(b.time))
- if(i===2)items.sort((a,b)=>(b.publishedAt||when(b.time)||0)-(a.publishedAt||when(a.time)||0))
- return '<div class="lane"><h2 class="row">'+icon(symbols[i])+s+'<span>'+items.length+'</span></h2>'+(items.map(q=>'<button class="block" onclick="edit(\''+q.id+'\')">'+media(byId(q.asset))+'<span class="caption"><span class="row between">'+tag(q)+icon(net[q.n].toLowerCase())+'</span><br>'+esc((q.caption||byId(q.asset)?.name||'Sem legenda').slice(0,95))+'<small>'+(i===2&&q.publishedAt?br(q.publishedAt):i===1&&q.time?br(when(q.time)):'')+'</small><small>'+esc(i===1&&!q.remote&&when(q.time)<Date.now()-300000?'Horário passado · reprograme':q.note)+'</small></span></button>').join('')||empty(['Nenhum rascunho','Nenhuma publicação agendada','Nenhuma publicação enviada'][i],symbols[i]))+'</div>'
+ const lanes=[{name:'Rascunhos',symbol:'notebook-pen',match:q=>q.stage===0&&!q.note?.startsWith('Envio não confirmado')&&!q.note?.startsWith('Confira antes')},{name:'Agendados e em envio',symbol:'calendar-clock',match:q=>[2,4].includes(q.stage)},{name:'Publicados',symbol:'circle-check',match:q=>q.stage===3},{name:'Requer atenção',symbol:'alert-circle',match:q=>q.stage===5||q.stage===0&&/^(Envio não confirmado|Confira antes|Prazo de envio expirado)/.test(q.note||'')}]
+ const groups=lanes.map(l=>({...l,items:data.queue.filter(l.match)}))
+ main.innerHTML=heading('Fila de publicação','Acompanhe cada conteúdo, do planejamento à confirmação na rede.',btn('Atualizar','refreshPublicationQueue(true)','refresh-cw')+btn('Nova publicação','go(1)','plus','primary'))+
+ '<div class="publicationStats">'+groups.map(g=>'<article><span class="queueStatIcon">'+icon(g.symbol)+'</span><div><small>'+g.name+'</small><strong>'+g.items.length+'</strong></div></article>').join('')+'</div><div class="board queueBoard">'+groups.map((g,i)=>{
+ const items=g.items.sort((a,b)=>i===1?when(a.time)-when(b.time):(b.publishedAt||when(b.time)||0)-(a.publishedAt||when(a.time)||0))
+ return '<div class="lane"><h2 class="row">'+icon(g.symbol)+g.name+'<span>'+items.length+'</span></h2>'+(items.map(q=>'<button class="block queueCard" onclick="edit(\''+q.id+'\')"><div class="queueThumb">'+media(byId(q.asset))+(mediaIds(q).length>1?'<span class="mediaCount">'+mediaIds(q).length+' imagens</span>':'')+'</div><span class="caption"><span class="row between">'+tag(q)+icon(net[q.n].toLowerCase())+'</span><strong>'+esc((q.caption||byId(q.asset)?.name||'Sem legenda').slice(0,100))+'</strong><small>'+(q.publishedAt?br(q.publishedAt):q.time?br(when(q.time)):'')+'</small><small>'+esc(q.note||'')+'</small></span></button>').join('')||empty('Nenhum conteúdo',g.symbol))+'</div>'
  }).join('')+'</div>'
 }
+let queueRefreshing=false
+async function refreshPublicationQueue(manual=false){
+ if(!ready||busy||queueRefreshing||(!manual&&document.hidden))return
+ if(JSON.stringify(data)!==saved)return
+ queueRefreshing=true
+ try{
+ const prev=rev,s=await request('state')
+ if(prev!==rev||busy||JSON.stringify(data)!==saved||!s.data)return
+ if(s.version!==rev){data=s.data;rev=s.version;saved=JSON.stringify(data);menu();if(page===2)board();if(page===10&&!modal.open)calendarPage()}
+ else if(manual)toast('Fila atualizada.')
+ }catch(e){if(manual)toast(e.message)}finally{queueRefreshing=false}
+}
+setInterval(()=>{if(page===2||page===10)refreshPublicationQueue()},15000)
 async function commit(stage){
  if(busy)return;readDraft();let a=byId(chosen),q={...draft,id:editing||uid(),stage}
  if(stage===3)q.time=''
@@ -150,12 +179,13 @@ async function commit(stage){
  if(!assets.length)return toast('Escolha uma mídia da biblioteca.')
  if(q.type===4?(q.n||assets.length<2||assets.length>10||assets.some(a=>!matchesFormat(a,q.n,q.type))):assets.length!==1||!matchesFormat(assets[0],q.n,q.type))return toast('Confira o formato e a quantidade de mídias.')
  if(stage===2&&!(when(q.time)>Date.now()))return toast('Escolha uma data futura.')
- if(services.server&&(stage===2||!account)){
+ if(!q.n){if(q.locationId&&!/^\d+$/.test(q.locationId))return toast('Informe um ID de localização válido.');if(igHandles(q.collaborators).length>3||igHandles(q.collaborators).some(x=>! /^[A-Za-z0-9._]{1,30}$/.test(x)))return toast('Informe até três colaboradores com nomes válidos.');if(q.thumbOffset!==''&&q.thumbOffset!=null&&(!Number.isFinite(+q.thumbOffset)||+q.thumbOffset<0))return toast('Informe um instante válido para a capa.')}
+ if(services.server&&(!q.n||stage===2||!account)){
  if(q.n&&[1,3,4].includes(q.type))return toast('Reel e Story estão disponíveis para Instagram.')
  
  if(!confirm('Autorizar envio pelo servidor para '+net[q.n]+' · Página '+services.pageId+(stage===2?' em '+br(when(q.time)):' na próxima execução, em cerca de um minuto')+'?'))return
  if(stage===3){stage=2;q.stage=2;q.time=local(Date.now())}
- q.server=true;q.owner=services.pageId;q.note='Autorizado · envio pelo servidor'
+ q.server=true;q.owner=services.pageId;q.note='Na fila · aguardando envio pelo servidor'
  }else{
  if(!account&&stage===3)return toast('Autorize a conta pelo perfil no topo. Você pode salvar o post na fila.')
  if(account){
@@ -166,7 +196,7 @@ async function commit(stage){
  if(!confirm((stage===2?'Autorizar envio em '+br(when(q.time)):'Publicar agora')+' em '+net[q.n]+' · '+account.name+'?'+(native?' A programação será enviada ao Facebook.':stage===2?' Mantenha esta aba ativa e conectada.':'')))return
  q.owner=account.id;q.note='Autorizado · requer aba ativa'
  if(native)q.native=true
- }else q.note='Planejado · falta autorizar o envio'
+ }else return toast('Autorize a conta da Meta antes de agendar. Você pode salvar como rascunho.')
  }
  }
  if(q.stage>1&&q.server&&!q.n){
@@ -175,7 +205,7 @@ async function commit(stage){
  }
  data.queue=data.queue.filter(x=>x.id!==q.id);data.queue.push(q)
  if(stage===3){q.stage=0;q.note='Enviando…'}
- if(await persist()){reset();go(2);if(stage===3||q.native)await deliver(q)}
+ if(await persist()){reset();go(2);if(stage===3||q.native)await deliver(q);else if(q.server)toast('Publicação enviada à fila do servidor. Aguarde a confirmação da Meta.');}
 }
 let config=localStorage.config==='1781254203339142'?'':localStorage.config||'',loaded='',appId=localStorage.appId||'1806810747095750'
 async function settings(legacy=false){
@@ -274,17 +304,17 @@ async function deliver(q){
   if(blob.type!=='image/jpeg'){const image=await createImageBitmap(blob),canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0);image.close();blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.93))}
   const form=new FormData();form.append('source',blob,'rision.jpg');form.append('published','false')
   const temp=await send(fb+'/photos',form),photo=await api(temp.id,{fields:'images'},false,token)
-  const child=await api(ig+'/media',{image_url:photo.images[0].source,is_carousel_item:'true'},true,token)
+  const child=await api(ig+'/media',{image_url:photo.images[0].source,is_carousel_item:'true',...igOptions(q,children.length)},true,token)
   if(!child.id)throw Error('Não foi possível criar item do carrossel.')
   children.push(child.id)
  }
- const c=await api(ig+'/media',{media_type:'CAROUSEL',children:children.join(','),caption:q.caption||''},true,token)
+ const c=await api(ig+'/media',{media_type:'CAROUSEL',children:children.join(','),caption:q.caption||'',...igOptions(q)},true,token)
  for(let i=0;i<30;i++){const state=await api(c.id,{fields:'status_code'},false,token);if(state.status_code==='FINISHED')break;if(['ERROR','EXPIRED'].includes(state.status_code)||i===29)throw Error('Carrossel não processado pelo Instagram');await new Promise(r=>setTimeout(r,5000))}
  out=await api(ig+'/media_publish',{creation_id:c.id},true,token)
  }else if(q.n){if(q.native){form.append('published','false');form.append('scheduled_publish_time',String(Math.floor(when(q.time)/1000)))}
  form.append(video?'description':'message',q.caption);out=await send(fb+(video?'/videos':'/photos'),form)}
  else{
- let fields=q.type===3?{media_type:'STORIES'}:{caption:q.caption}
+ let fields=q.type===3?{media_type:'STORIES'}:{caption:q.caption,...igOptions(q)}
  if(video){if(q.type!==3){fields.media_type='REELS';fields.share_to_feed=String(q.shareToFeed!==false)}fields.upload_type='resumable'}
  else{form.append('published','false');let temp=await send(fb+'/photos',form),photo=await api(temp.id,{fields:'images'},false,token);fields.image_url=photo.images[0].source}
  let c=await api(ig+'/media',fields,true,token)
@@ -292,7 +322,7 @@ async function deliver(q){
  for(let i=0;i<30;i++){let check=await api(c.id,{fields:'status_code'},false,token);if(check.status_code==='FINISHED')break;if(['ERROR','EXPIRED'].includes(check.status_code)||i===29)throw Error('Mídia não processada pelo Instagram');await new Promise(r=>setTimeout(r,5000))}
  out=await api(ig+'/media_publish',{creation_id:c.id},true,token)}
  if(!out.id)throw Error('Sem confirmação da rede');q.note=q.native?'Agendado no Facebook · gerencie pela rede':'Publicado · '+br(Date.now());q.stage=q.native?2:3;if(!q.native)q.publishedAt=Date.now();q.remote=out.post_id||out.id;sync()
- }catch(e){q.stage=0;q.note='Confira antes de reenviar · '+e.message;toast(q.note)}
+ }catch(e){q.stage=5;q.note='Envio não confirmado · '+e.message;toast(q.note)}
  busy=false;await persist();if(page===2)board();if(page===10)calendarPage()
 }
 setInterval(()=>{if(ready&&account&&!busy){let q=data.queue.filter(q=>q.stage===2&&!q.server&&!q.remote&&!q.native&&q.owner===account.id&&when(q.time)<=Date.now()&&when(q.time)>Date.now()-300000).sort((a,b)=>when(a.time)-when(b.time))[0];if(q)deliver(q)}},15000)
