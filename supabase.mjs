@@ -18,7 +18,7 @@ async function sbCall(path,token,options={}){
  const headers=new Headers(options.headers)
  headers.set('apikey',sbKey)
  if(token)headers.set('Authorization','Bearer '+token)
- return fetch(sbOrigin+path,{...options,headers,redirect:'error'})
+ return fetch(sbOrigin+path,{...options,headers,redirect:'manual'})
 }
 const dbPath='/rest/v1/rision_workspaces'
 const storagePath='/storage/v1/object/rision-marketing/'
