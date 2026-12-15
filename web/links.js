@@ -163,7 +163,7 @@ function integrations(){
  row('Supabase',cloudUser?'Sessão ativa':'Desconectado','cloudPanel()','Conta'))
 }
 function automationInfo(){
- show('Automação da Meta','<p>'+(services.server?'O servidor verifica os envios autorizados a cada minuto e atualiza os indicadores a cada 15 minutos.':'Para publicar com o navegador fechado, configure as credenciais da página e do servidor na Netlify. Enquanto isso, a publicação automática pelo navegador depende de uma sessão ativa.')+'</p><p>Os posts apenas planejados precisam de confirmação no editor.</p><p><a target="_blank" rel="noopener" href="https://github.com/victortheeng/risionmarketing/blob/main/INTEGRACOES.md">Configurar integrações</a></p>')
+ show('Automação da Meta','<p>'+(services.server?'O servidor verifica os envios autorizados a cada minuto e atualiza os indicadores a cada 15 minutos.':'Para publicar com o navegador fechado, configure as credenciais da página e do servidor no servidor. Enquanto isso, a publicação automática pelo navegador depende de uma sessão ativa.')+'</p><p>Os posts apenas planejados precisam de confirmação no editor.</p><p><a target="_blank" rel="noopener" href="https://github.com/victortheeng/risionmarketing/blob/main/INTEGRACOES.md">Configurar integrações</a></p>')
 }
 function googleId(){return localStorage.driveClient||services.googleId}
 function googleScript(){
@@ -258,7 +258,7 @@ async function exportBrand(drive){
 }
 function canvaSetup(){
  if(services.canvaReady)return show('Canva','<p>Envie imagens pela prévia de um arquivo.</p>'+btn('Desconectar','disconnectCanva()'))
- if(!services.canva)return show('Canva','<p>Cadastre a integração Canva Connect e configure o ID e o segredo na Netlify. Depois, autorize sua conta aqui.</p><p><a href="https://github.com/victortheeng/risionmarketing/blob/main/INTEGRACOES.md" target="_blank" rel="noopener">Ver instruções</a></p>')
+ if(!services.canva)return show('Canva','<p>Cadastre a integração Canva Connect e configure o ID e o segredo no servidor. Depois, autorize sua conta aqui.</p><p><a href="https://github.com/victortheeng/risionmarketing/blob/main/INTEGRACOES.md" target="_blank" rel="noopener">Ver instruções</a></p>')
  location.assign('/api/integrations/canva/start')
 }
 async function disconnectCanva(){await request('integrations/canva/logout',{method:'POST'});services.canvaReady=false;integrations()}

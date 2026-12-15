@@ -3,8 +3,9 @@ export const config={schedule:"* * * * *"}
 const db='https://qiankajzbttdkkesbeea.supabase.co'
 const graph='https://graph.facebook.com/v25.0/'
 const due=q=>Date.parse(q.time+'-03:00')
-export default async function run(){
- const {RISION_OWNER_ID:uid,META_PAGE_TOKEN:token,META_PAGE_ID:page,SUPABASE_SECRET_KEY:key,CONTEXT}=process.env
+export default async function run(){return runMarketing(process.env)}
+export async function runMarketing(env){
+ const {RISION_OWNER_ID:uid,META_PAGE_TOKEN:token,META_PAGE_ID:page,SUPABASE_SECRET_KEY:key,CONTEXT}=env
  if(CONTEXT&&CONTEXT!=='production'||!key||!token||!/^\d+$/.test(page)||!/^[-0-9a-f]{36}$/i.test(uid))return
  const table='/rest/v1/rision_workspaces?user_id=eq.'+uid
  async function store(path,body,method='PATCH'){

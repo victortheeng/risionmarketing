@@ -1,3 +1,7 @@
+# Cloudflare Workers
+
+Importe victortheeng/risionmarketing na Cloudflare em Workers & Pages. Use main, nome risionmarketing, build `npm run build` e deploy `npx wrangler deploy`. O Worker usa o Supabase existente. Em Settings → Variables and Secrets, crie META_APP_SECRET como Secret. Adicione a origem publicada ao SDK da Meta e a URL dessa origem com `/api/integrations/meta/callback` ao login unificado e aos redirecionamentos OAuth. Para automação, use as variáveis de servidor descritas abaixo em um único provedor. Mantenha os segredos fora do Git. Substitua a origem antiga nas configurações do Google e Canva se usados.
+
 # Integrações da Rision
 
 Abra **Integrações** na barra lateral. O painel usa a sessão do Supabase. A conta do site, o acesso à página da Meta e as autorizações do Google e do Canva são independentes.
