@@ -4,6 +4,20 @@ const api='https://api.canva.com/rest/v1/'
 const base=bytes=>btoa(String.fromCharCode(...bytes))
 const safe=bytes=>base(bytes).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
 const encode=s=>new TextEncoder().encode(s)
+// Caption inference is independent of Canva, and diagnostic output never contains credentials or private media.
+const captionModels=['@cf/google/gemma-4-26b-a4b-it','@cf/qwen/qwen3.8-27b']
+function captionError(e){
+ const raw=String(e?.message||''),code=raw.match(/\b(?:[1-9]\d{3,4}|429|403|503|502|504)\b/)?.[0]||'AI_ERROR'
+ const kind=/quota|limit|429|4006/i.test(raw)?'limite':/capacity|busy|overload/i.test(raw)?'capacidade':/timeout|timed out/i.test(raw)?'tempo':/image|base64|mime/i.test(raw)?'imagem':/schema|invalid|parameter/i.test(raw)?'parâmetro':/permission|unauthorized|forbidden/i.test(raw)?'permissão':'execução'
+ return {code,kind}
+}
+async function inferCaption(ai,model,messages,max=1024){
+ const opts=model.includes('gemma')?{chat_template_kwargs:{enable_thinking:false}}:{chat_template_kwargs:{enable_thinking:false},reasoning_effort:'low'}
+ const out=await ai.run(model,{messages,max_completion_tokens:max,temperature:.65,...opts})
+ const value=out?.choices?.[0]?.message?.content??out?.response??out?.result?.choices?.[0]?.message?.content??out?.result?.response
+ const text=(typeof value==='string'?value:Array.isArray(value)?value.filter(x=>x?.type==='text').map(x=>x.text||'').join('\n'):'').replace(/<think>[\s\S]*?<\/think>/gi,'').trim()
+ return {text,finish:out?.choices?.[0]?.finish_reason||out?.result?.choices?.[0]?.finish_reason||null}
+}
 export async function integrations(req,app,env){
  const url=new URL(req.url),path=url.pathname.slice('/api/integrations/'.length)
  const headers=new Headers({'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'})
@@ -22,11 +36,27 @@ export async function integrations(req,app,env){
  const sync=syncBinding?.getByName(user)
  const internal=(path,body)=>sync.fetch('https://canva-sync.internal/'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
  let syncStatus=null
- if(sync)try{syncStatus=await (await internal('status')).json()}catch{}
+ if(sync&&!path.startsWith('caption/'))try{syncStatus=await (await internal('status')).json()}catch{}
  const ready=canva&&(syncStatus?.connected||token[0]===user&&!!token[1])
  const server=user===env('RISION_OWNER_ID')&&!!(env('META_PAGE_ID')&&env('META_PAGE_TOKEN')&&env('SUPABASE_SECRET_KEY'))
  if(path==='status')return json({unified:!!env('META_APP_SECRET'),metaSession:cookies['__Host-rision-meta']?.startsWith(user+'~')||false,googleId:env('GOOGLE_CLIENT_ID'),metaAppId:env('META_APP_ID'),server,pageId:server?env('META_PAGE_ID'):null,canva,canvaClientId:id||null,canvaReady:!!ready,canvaSync:syncStatus,canvaServer:!!sync&&!!env('SUPABASE_SECRET_KEY')})
  const post=req.method==='POST'&&req.headers.get('X-Rision')==='1'
+ if(path==='caption/check'){
+  if(!post)return json({error:'Use o botão de diagnóstico no editor.'},405)
+  const ai=env('AI')
+  if(!ai)return json({ok:false,stage:'binding',version:8},503)
+  const png='iVBORw0KGgoAAAANSUhEUgAAAEAAAAAYCAIAAADF1mwTAAAAp0lEQVR4nO2WyQ6AIAxErfH/f3k8EA1dAMPWmPSdgNhlyAASgOPPnN4NjBICvAkB3lxiTkRpIG4nc52IzEssX38Ddc4pMAGicHNsknec+B7bQdFCpaoAdIs6tvnNLJiA8cIr9riOPAO5hr5W9BYMJqxjWAjASCU85H2nhCt8xQSYBYSvuk2yyFrMQiX/VHwlNO//Ndx95qbz+5c4BHgTArwJAd6EAG9ualpvGaTcwIIAAAAASUVORK5CYII='
+  const results=[]
+  for(const model of captionModels){
+   try{
+    const {text,finish}=await inferCaption(ai,model,[{role:'user',content:[{type:'text',text:'Leia a palavra na imagem. Responda apenas com a palavra.'},{type:'image_url',image_url:{url:'data:image/png;base64,'+png}}]}],256)
+    const ok=/\bSOLAR\b/i.test(text)
+    results.push({model,ok,finish,code:ok?'OK':text?'RESPOSTA_INCORRETA':'SEM_TEXTO'})
+    if(ok)return json({ok:true,version:8,results})
+   }catch(e){results.push({model,ok:false,...captionError(e)})}
+  }
+  return json({ok:false,version:8,results})
+ }
  if(path==='caption/suggest'){
   if(!post)return json({error:'Método inválido.'},405)
   const ai=env('AI')
@@ -49,7 +79,7 @@ export async function integrations(req,app,env){
     if(!asset.kind?.startsWith('image/'))continue
     if(!/^\/api\/file\/[0-9a-f-]{36}$/i.test(asset.url||''))return json({error:'A imagem não está disponível no armazenamento da biblioteca.'},400)
     const file=await get(asset.url)
-    if(!file.ok)return json({error:'Não foi possível abrir a imagem '+(index+1)+' para análise.'},422)
+    if(!file.ok)return json({error:'Não foi possível abrir a imagem '+(index+1)+' para análise (HTTP '+file.status+').',stage:'storage'},422)
     const mime=(file.headers.get('Content-Type')||'').split(';')[0]
     if(!['image/jpeg','image/png','image/webp'].includes(mime))return json({error:'Para análise visual, use JPEG, PNG ou WebP.'},415)
     const declared=Number(file.headers.get('Content-Length')||0)
@@ -60,20 +90,19 @@ export async function integrations(req,app,env){
     for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192))
     parts.push({type:'text',text:'Imagem '+(index+1)+' da seleção:'},{type:'image_url',image_url:{url:'data:'+mime+';base64,'+btoa(binary)}})
    }
-   const models=['@cf/google/gemma-4-26b-a4b-it','@cf/qwen/qwen3.8-27b']
+   const models=captionModels
    const messages=[{role:'system',content:prompt},{role:'user',content:images.length?parts:JSON.stringify(content)}]
    let attempts=[],unreadable=false
    for(const model of models){
     try{
-     const out=await ai.run(model,{messages,max_completion_tokens:4096,temperature:0.65})
-     const value=out?.choices?.[0]?.message?.content??out?.response??out?.result?.choices?.[0]?.message?.content??out?.result?.response
-     const caption=(typeof value==='string'?value:Array.isArray(value)?value.filter(x=>x?.type==='text').map(x=>x.text||'').join('\n'):'').replace(/<think>[\s\S]*?<\/think>/gi,'').trim().slice(0,2200)
+     const {text,finish}=await inferCaption(ai,model,messages,2048)
+     const caption=text.slice(0,2200)
      if(caption&&!caption.includes('IMAGEM_INSUFICIENTE'))return json({caption,analyzedImages:images.length,length:size,model})
      if(caption.includes('IMAGEM_INSUFICIENTE'))unreadable=true
-     attempts.push(model.split('/').at(-1)+':'+(caption?'unreadable':'empty'))
+     attempts.push(model.split('/').at(-1)+':'+(caption?'unreadable':finish==='length'?'limite-de-resposta':'empty'))
     }catch(e){
-     const code=String(e?.message||'').match(/\b(?:[1-9]\d{3,4}|429|403|503|502)\b/)?.[0]||'AI_ERROR'
-     attempts.push(model.split('/').at(-1)+':'+code)
+     const {code,kind}=captionError(e)
+     attempts.push(model.split('/').at(-1)+':'+code+' ('+kind+')')
      console.warn('caption model failed',model,code,String(e?.name||'Error'))
      if(code==='429'||code==='4006')break
     }
