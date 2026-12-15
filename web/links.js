@@ -1,7 +1,7 @@
 let services={},driveAuth='',driveExpiry=0
 function themeSwitch(toggle=true){
  const root=document.documentElement
- if(toggle)root.dataset.theme=localStorage.theme=root.dataset.theme==='dark'?'light':'dark'
+ if(toggle){const mode=root.dataset.appearance==='rision'?'rision':'solarviewer';root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';localStorage.setItem('marketingTheme:'+mode,root.dataset.theme)}
  const dark=root.dataset.theme==='dark',b=$('#themeToggle')
  b.innerHTML=icon(dark?'sun':'moon')
  b.title='Usar modo '+(dark?'claro':'escuro')
