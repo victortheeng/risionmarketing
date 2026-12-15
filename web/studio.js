@@ -127,7 +127,7 @@ function editor(){
  main.oninput=e=>{if(e.target.id!=='format'&&e.target.id!=='network')preview()}
  setMode(scheduled)
  $('#format').onchange=()=>changeFormat(+$('select#format').value)
- $('#network').onchange=()=>{readDraft();draft.type=validType(draft.n,draft.type);setSelected([]);editor()}
+ $('#network').onchange=()=>{readDraft();draft.type=validType(draft.n,draft.type);setSelected([]);draft.altTexts=[];draft.locationId='';draft.collaborators='';draft.thumbOffset='';editor()}
 }
 function changeFormat(t){const prev=draft.type;readDraft();draft.type=validType(draft.n,t);if(prev!==draft.type){setSelected([]);draft.altTexts=[];draft.thumbOffset=''}editor()}
 function previewSlide(k){const a=byId(selectedIds()[k]);if(!a)return;const parent=$('.previewMedia');parent.querySelector('img,video')?.remove();parent.insertAdjacentHTML('afterbegin',media(a,true));parent.querySelectorAll('.previewNav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)))}
@@ -150,13 +150,22 @@ function setMode(scheduled){
 async function removeJob(){if(!confirm('Remover da fila?'))return;data.queue=data.queue.filter(q=>q.id!==editing);if(await persist()){reset();go(2)}}
 function tag(q){return '<span class="tag">'+icon(typeIcon[q.type])+types[q.type]+'</span>'}
 function board(){
- const lanes=[{name:'Rascunhos',symbol:'notebook-pen',match:q=>q.stage===0&&!q.note?.startsWith('Envio não confirmado')&&!q.note?.startsWith('Confira antes')},{name:'Agendados e em envio',symbol:'calendar-clock',match:q=>[2,4].includes(q.stage)},{name:'Publicados',symbol:'circle-check',match:q=>q.stage===3},{name:'Requer atenção',symbol:'alert-circle',match:q=>q.stage===5||q.stage===0&&/^(Envio não confirmado|Confira antes|Prazo de envio expirado)/.test(q.note||'')}]
+ const lanes=[{name:'Rascunhos',symbol:'notebook-pen',match:q=>q.stage===0&&!/^(Envio não confirmado|Confira antes|Prazo de envio expirado)/.test(q.note||'')},{name:'Agendados e em envio',symbol:'calendar-clock',match:q=>[2,4].includes(q.stage)},{name:'Publicados',symbol:'circle-check',match:q=>q.stage===3},{name:'Requer atenção',symbol:'alert-circle',match:q=>q.stage===5||q.stage===0&&/^(Envio não confirmado|Confira antes|Prazo de envio expirado)/.test(q.note||'')}]
  const groups=lanes.map(l=>({...l,items:data.queue.filter(l.match)}))
- main.innerHTML=heading('Fila de publicação','Acompanhe cada conteúdo, do planejamento à confirmação na rede.',btn('Atualizar','refreshPublicationQueue(true)','refresh-cw')+btn('Nova publicação','go(1)','plus','primary'))+
+ main.innerHTML=heading('Fila de publicação','Acompanhe cada conteúdo, do planejamento à confirmação na rede.',btn('Verificar conexão','verifyPublishing()','check-circle')+btn('Atualizar','refreshPublicationQueue(true)','refresh-cw')+btn('Nova publicação','go(1)','plus','primary'))+
  '<div class="publicationStats">'+groups.map(g=>'<article><span class="queueStatIcon">'+icon(g.symbol)+'</span><div><small>'+g.name+'</small><strong>'+g.items.length+'</strong></div></article>').join('')+'</div><div class="board queueBoard">'+groups.map((g,i)=>{
  const items=g.items.sort((a,b)=>i===1?when(a.time)-when(b.time):(b.publishedAt||when(b.time)||0)-(a.publishedAt||when(a.time)||0))
  return '<div class="lane"><h2 class="row">'+icon(g.symbol)+g.name+'<span>'+items.length+'</span></h2>'+(items.map(q=>'<button class="block queueCard" onclick="edit(\''+q.id+'\')"><div class="queueThumb">'+media(byId(q.asset))+(mediaIds(q).length>1?'<span class="mediaCount">'+mediaIds(q).length+' imagens</span>':'')+'</div><span class="caption"><span class="row between">'+tag(q)+icon(net[q.n].toLowerCase())+'</span><strong>'+esc((q.caption||byId(q.asset)?.name||'Sem legenda').slice(0,100))+'</strong><small>'+(q.publishedAt?br(q.publishedAt):q.time?br(when(q.time)):'')+'</small><small>'+esc(q.note||'')+'</small></span></button>').join('')||empty('Nenhum conteúdo',g.symbol))+'</div>'
  }).join('')+'</div>'
+}
+async function verifyPublishing(){
+ try{
+  let result
+  if(services.server)result=await request('integrations/meta/publishing-check')
+  else if(account?.instagram_business_account?.id){const id=account.instagram_business_account.id,profile=await api(id,{fields:'username'},false,account.access_token);const quota=await api(id+'/content_publishing_limit',{fields:'quota_usage,config'},false,account.access_token);result={username:profile.username,quota:quota.data?.[0]?.quota_usage,mode:'Sessão do navegador'}}
+  else return toast('Conecte uma conta profissional do Instagram para verificar.')
+  show('Conexão de publicação','<p><b>'+esc(result.username?'@'+result.username:'Instagram profissional')+'</b></p><p>'+esc(result.mode||'Servidor')+' · Consulta à Meta concluída.</p>'+(Number.isFinite(result.quota)?'<p>Publicações contabilizadas pela API: '+result.quota+'</p>':'')+'<p class="muted">Esta verificação é somente leitura. A publicação de uma mídia e a confirmação do ID retornado pela Meta ainda dependem de um envio autorizado.</p>')
+ }catch(e){toast(e.message)}
 }
 let queueRefreshing=false
 async function refreshPublicationQueue(manual=false){
@@ -204,7 +213,7 @@ async function commit(stage){
  try{q.publishFiles=[];for(const id of mediaIds(q)){const a=byId(id);q.publishFiles.push(a.kind.startsWith('image/')&&a.kind!=='image/jpeg'?await jpegForPublication(a):a.url)}}catch(e){toast(e.message);return}finally{busy=false}
  }
  data.queue=data.queue.filter(x=>x.id!==q.id);data.queue.push(q)
- if(stage===3){q.stage=0;q.note='Enviando…'}
+ if(stage===3){q.stage=4;q.note='Enviando…'}
  if(await persist()){reset();go(2);if(stage===3||q.native)await deliver(q);else if(q.server)toast('Publicação enviada à fila do servidor. Aguarde a confirmação da Meta.');}
 }
 let config=localStorage.config==='1781254203339142'?'':localStorage.config||'',loaded='',appId=localStorage.appId||'1806810747095750'
