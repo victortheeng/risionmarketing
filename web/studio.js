@@ -38,7 +38,10 @@ function selectedIds(){return mediaIds({...draft,asset:chosen})}
 function formatOptions(n){return n?[[0,'Foto'],[2,'Vídeo']]:[[0,'Feed'],[1,'Reels'],[4,'Carrossel'],[3,'Story']]}
 function validType(n,t){return formatOptions(n).some(([i])=>i===t)?t:n?0:t===2?1:0}
 function matchesFormat(a,n,t){if(!a||!visual(a))return false;return [1,2].includes(t)?a.kind.startsWith('video/'):[0,4].includes(t)?a.kind.startsWith('image/'):true}
-function libraryItems(n,t){return data.assets.filter(a=>matchesFormat(a,n,t)&&(n||filePath(a)==='Redes sociais/'+igFolders[t]))}
+function libraryItems(n,t){
+ const paths=t===1?['Redes sociais/Reels','Redes sociais/Vídeos']:['Redes sociais/'+igFolders[t]]
+ return data.assets.filter(a=>matchesFormat(a,n,t)&&(n||paths.includes(filePath(a))))
+}
 function setSelected(ids){draft.assets=[...new Set(ids)].slice(0,draft.type===4?10:1);chosen=draft.asset=draft.assets[0]||null}
 async function upload(pick=false){
  if(pick)readDraft()
@@ -70,7 +73,7 @@ function picker(){
 }
 function renderPicker(){
  const n=draft.n||0,t=validType(n,draft.type),items=libraryItems(n,t),multi=t===4
- show('Biblioteca · '+(formatOptions(n).find(([i])=>i===t)?.[1]||'Mídia'),'<p class="muted">'+(n?'Arquivos compatíveis':esc('Redes sociais / '+igFolders[t]))+(multi?' · Selecione de 2 a 10 imagens na ordem desejada.':' · Escolha um arquivo.')+'</p><div class="actions">'+btn('Enviar do dispositivo','upload(true)','upload')+(multi?btn('Usar '+pickerSelection.length+' selecionadas','confirmPicker()','check','primary'):'')+'</div><div class="publicationPicker">'+(items.length?items.map(a=>{const order=pickerSelection.indexOf(a.id);return '<button type="button" class="pickerTile" aria-pressed="'+(order>=0)+'" onclick="pickMedia(\''+a.id+'\')">'+media(a)+'<span>'+esc(a.name)+'</span>'+(order>=0?'<b class="pickIndex">'+(order+1)+'</b>':'')+'</button>'}).join(''):empty('Nenhum arquivo compatível nesta pasta.','folder-open'))+'</div>')
+ show('Biblioteca · '+(formatOptions(n).find(([i])=>i===t)?.[1]||'Mídia'),'<p class="muted">'+(n?'Arquivos compatíveis':esc(t===1?'Redes sociais / Reels e Vídeos':'Redes sociais / '+igFolders[t]))+(multi?' · Selecione de 2 a 10 imagens na ordem desejada.':' · Escolha um arquivo.')+'</p><div class="actions">'+btn('Enviar do dispositivo','upload(true)','upload')+(multi?btn('Usar '+pickerSelection.length+' selecionadas','confirmPicker()','check','primary'):'')+'</div><div class="publicationPicker">'+(items.length?items.map(a=>{const order=pickerSelection.indexOf(a.id);return '<button type="button" class="pickerTile" aria-pressed="'+(order>=0)+'" onclick="pickMedia(\''+a.id+'\')">'+media(a)+'<span>'+esc(a.name)+'</span>'+(order>=0?'<b class="pickIndex">'+(order+1)+'</b>':'')+'</button>'}).join(''):empty('Nenhum arquivo compatível nesta pasta.','folder-open'))+'</div>')
 }
 function pickMedia(id){
  if(draft.type!==4)return choose(id)
