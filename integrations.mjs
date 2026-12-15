@@ -42,6 +42,24 @@ export async function integrations(req,app,env){
    return json({caption})
   }catch(e){const match=String(e?.message||'').match(/\b(50\d{2}|429|403|503)\b/),code=match?.[1]||'AI_ERROR';console.warn('caption AI failure',code);return json({error:'Não foi possível gerar legenda com IA (código '+code+'). Tente novamente ou desative a IA.'},502)}
  }
+ if(path==='meta/publishing-check'){
+  if(req.method!=='GET')return json({error:'Método inválido.'},405)
+  if(!server)return json({error:'Envio pelo servidor não configurado para esta conta.'},403)
+  try{
+   const graph='https://graph.facebook.com/v25.0/',token=env('META_PAGE_TOKEN')
+   const read=async(path,fields)=>{
+    const r=await fetch(graph+path+'?'+new URLSearchParams({fields}),{headers:{Authorization:'Bearer '+token}})
+    const d=await r.json();if(!r.ok||d.error)throw Error('Meta '+(d.error?.code||r.status))
+    return d
+   }
+   const page=await read(env('META_PAGE_ID'),'instagram_business_account')
+   const ig=page.instagram_business_account?.id
+   if(!ig||!/^\d+$/.test(ig))return json({error:'Instagram profissional não vinculado à página.'},409)
+   const profile=await read(ig,'username')
+   const limit=await read(ig+'/content_publishing_limit','quota_usage,config')
+   return json({username:profile.username,quota:limit.data?.[0]?.quota_usage,mode:'Servidor'})
+  }catch(e){return json({error:'Não foi possível validar a publicação: '+String(e.message||'Meta indisponível').slice(0,100)},502)}
+ }
  if(path.startsWith('meta/'))return metaLogin({url,path,user,env,cookies,cookie,redirect,json,post})
  if(post&&path==='canva/logout'){if(sync){const r=await internal('disconnect',{});if(!r.ok)return json({error:'Não foi possível desconectar o Canva.'},502)}cookie('canva','',0);return json({})}
  if(path==='canva/sync/status')return json(syncStatus||{connected:false,enabled:false,message:'Sincronização no servidor indisponível.'})
