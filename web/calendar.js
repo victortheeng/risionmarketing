@@ -18,7 +18,7 @@ function calendarItems(){
   const scheduled=q.time&&when(q.time)
   const t=q.stage===3?(q.publishedAt||remote?.at||scheduled):scheduled
   if(!t||!Number.isFinite(+t))continue
-  const state=q.stage===3?'published':[2,4].includes(q.stage)?(q.remote?'scheduled':t<Date.now()-300000?'overdue':q.owner?'authorized':'planned'):'draft'
+  const state=q.stage===5?'failed':q.stage===3?'published':[2,4].includes(q.stage)?(q.remote?'scheduled':t<Date.now()-300000?'overdue':q.owner?'authorized':'planned'):'draft'
   if(q.remote)seen.add(q.n+'-'+q.remote)
   items.push({id:q.id,t:+t,text:q.caption||byId(q.asset)?.name||types[q.type],n:q.n,type:types[q.type],state,thumb:byId(q.asset),note:q.note})
  }
@@ -28,7 +28,7 @@ function calendarItems(){
  }
  return items.sort((a,b)=>a.t-b.t).map((e,i)=>({...e,idx:i,key:local(e.t).slice(0,10),clock:local(e.t).slice(11)}))
 }
-const stateNames={draft:'Rascunho',planned:'Planejado',scheduled:'Agendado',authorized:'Autorizado',published:'Publicado',overdue:'Reprogramar'}
+const stateNames={failed:'Requer atenção',draft:'Rascunho',planned:'Planejado',scheduled:'Agendado',authorized:'Autorizado',published:'Publicado',overdue:'Reprogramar'}
 function moveCalendar(n){
  calAnchor=!n?datesBR.today():calMode==='week'?datesBR.add(calAnchor,n*7):datesBR.month(calAnchor,n)
  calendarPage()
@@ -112,7 +112,7 @@ function calendarPage(){
 }
 function eventDetails(i){
  const e=agendaItems[i];if(!e)return
- show(net[e.n]+' · '+esc(e.type),'<p>'+br(e.t)+' · '+stateNames[e.state]+'</p><div class="previewBox">'+media(e.thumb,true)+'<p>'+esc(e.text)+'</p></div>'+(e.id&&job(e.id)?.stage<3&&!job(e.id)?.remote?btn('Editar publicação','openEvent('+i+')','pencil','primary'):''))
+ show(net[e.n]+' · '+esc(e.type),'<p>'+br(e.t)+' · '+stateNames[e.state]+'</p><div class="previewBox">'+media(e.thumb,true)+'<p>'+esc(e.text)+'</p></div>'+(e.id&&[0,2,5].includes(job(e.id)?.stage)&&!job(e.id)?.remote?btn('Editar publicação','openEvent('+i+')','pencil','primary'):''))
 }
 
 const editorialDays=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo']
