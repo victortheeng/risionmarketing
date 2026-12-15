@@ -42,19 +42,19 @@ function libraryItems(n,t){return data.assets.filter(a=>matchesFormat(a,n,t)&&(n
 function setSelected(ids){draft.assets=[...new Set(ids)].slice(0,draft.type===4?10:1);chosen=draft.asset=draft.assets[0]||null}
 async function upload(pick=false){
  if(pick)readDraft()
- const n=draft.n||0,t=validType(n,draft.type)
+ const n=draft.n||0,t=validType(n,draft.type),prior=pick&&t===4&&modal.open?[...new Set([...selectedIds(),...pickerSelection])]:selectedIds()
  let input=document.createElement('input');input.type='file';input.multiple=!pick||t===4
  if(pick||page<=3)input.accept=pick?([1,2].includes(t)?'video/mp4,video/quicktime,video/webm':[0,4].includes(t)?'image/jpeg,image/png,image/webp':'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm'):'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm'
  let cat=pick&&!n?'Redes sociais':page>=5?folder:'Posts',dir=pick&&!n?igFolders[t]:subdir
  input.onchange=async()=>{if(!input.files.length)return
  try{
  const files=Array.from(input.files)
- if(pick&&t===4&&selectedIds().length+files.length>10)throw Error('O carrossel permite até 10 imagens.')
+ if(pick&&t===4&&prior.length+files.length>10)throw Error('O carrossel permite até 10 imagens.')
  if(pick&&files.some(f=>!matchesFormat({kind:f.type},n,t)))throw Error('Escolha arquivos compatíveis com o formato.')
  if(files.some(f=>f.size>90000000||!f.size))throw Error('Use arquivos de até 90 MB.')
  const ids=[]
  for(let f of files){toast('Enviando '+f.name);let {url}=await request('upload',{method:'POST',body:f});const id=uid();data.assets.unshift({url,id,kind:f.type,name:f.name,cat,dir});ids.push(id);if(!await persist())return}
- toast('Arquivos salvos');if(pick){setSelected(t===4?[...selectedIds(),...ids]:ids);go(1)}else refreshDirectory()
+ toast('Arquivos salvos');if(pick){setSelected(t===4?[...prior,...ids]:ids);go(1)}else refreshDirectory()
  }catch(e){toast(e.message)}};input.click()
 }
 function library(){directoryPage()}
