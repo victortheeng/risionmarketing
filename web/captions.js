@@ -22,7 +22,7 @@ async function suggest(manual=false){
  try{
   let answer,source
   if(useAI){
-   const result=await request('integrations/caption/suggest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,format:draft.type,tone,theme,length})})
+   const result=await captionRequest('suggest',{ids,format:draft.type,tone,theme,length})
    answer=result.caption;source=result.analyzedImages?'IA · '+result.analyzedImages+' imagem(ns) analisada(s) · revise antes de publicar':'IA · baseada no contexto informado'
    if(!answer)throw Error('A IA não retornou uma legenda.')
   }else{
@@ -33,4 +33,21 @@ async function suggest(manual=false){
   input.value=answer.slice(0,2200);autoText=input.value;note.textContent=source
   input.dispatchEvent(new Event('input',{bubbles:true}))
  }catch(e){if(seq===generation&&input===$('#caption'))note.textContent=e.message||'Não foi possível gerar. Tente novamente.'}finally{if(button){button.disabled=false;button.removeAttribute('aria-busy');button.querySelector('span').textContent='Sugerir legenda'}}
+}
+
+async function captionRequest(action,body={}){
+ const r=await fetch('/api/integrations/caption/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Rision':'1'},body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(110000)})
+ const raw=await r.text();let data
+ try{data=JSON.parse(raw)}catch{throw Error('Servidor retornou resposta inválida (HTTP '+r.status+').')}
+ if(!r.ok)throw Error(data.error||'Falha HTTP '+r.status+' · '+(data.stage||'IA'))
+ return data
+}
+async function checkCaptionAI(){
+ const note=$('#generation'),b=$('#captionCheck')
+ if(!note||!b||b.disabled)return
+ b.disabled=true;note.textContent='Testando leitura de imagem pela IA…'
+ try{
+  const r=await captionRequest('check')
+  note.textContent='Diagnóstico v'+r.version+': '+(r.ok?'leitura visual OK. ':'falha na leitura visual. ')+(r.results||[]).map(x=>x.model.split('/').at(-1)+': '+x.code+(x.kind?' ('+x.kind+')':'')+(x.finish?' · '+x.finish:'')).join(' | ')
+ }catch(e){note.textContent='Diagnóstico: '+e.message}finally{b.disabled=false}
 }
