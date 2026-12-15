@@ -15,3 +15,6 @@ class_name = "CanvaSync"
 [[migrations]]
 tag = "canva-sync-v1"
 new_sqlite_classes = ["CanvaSync"]
+
+[ai]
+binding = "AI"
