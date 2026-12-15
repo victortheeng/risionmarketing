@@ -1,0 +1,51 @@
+/* Shared SolarViewer typography and compact marketing workspace. */
+html body.layout,html body.layout :is(button,select,input,textarea,small,time,.nav-item,.axis,.tag,.slot,.chip,kbd){font-family:Jakarta,DM,Arial,sans-serif!important;letter-spacing:-.018em}
+body.layout .title h1{font-weight:760;letter-spacing:-.045em}
+body.layout section{padding:26px clamp(18px,3vw,44px)}
+body.layout :is(article,.lane,.file,button.directory,dialog){border-radius:14px;box-shadow:0 4px 18px #152a4c08}
+body.layout button.directory{transition:transform .18s,border-color .18s,background .18s}
+body.layout button.directory:hover{transform:translateY(-2px)}
+body.layout .publicationComposer{grid-template-columns:minmax(0,1.45fr) minmax(270px,.85fr);align-items:start;gap:18px}
+.publicationComposer>article{padding:24px;min-width:0}
+.composerStep{display:flex;align-items:center;gap:11px;margin:24px 0 14px}
+.composerStep:first-child{margin-top:0}
+.composerStep>span{display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;border-radius:11px;background:var(--selected);color:var(--action);font-size:12px;font-weight:800}
+.composerStep h2{margin:0;font-size:17px}
+.composerStep p{margin:2px 0 0;color:var(--muted);font-size:12px}
+.formatSelect{position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden}
+.formatCards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:8px 0 18px}
+body.layout .formatCard{display:flex;flex-direction:column;gap:5px;align-items:flex-start;min-width:0;padding:12px 10px;border:1px solid var(--stroke);border-radius:12px;background:var(--sub);text-align:left}
+.formatCard i{width:21px;height:21px;color:var(--muted)}
+.formatCard b{font-size:13px;font-weight:700}
+.formatCard small{font-size:10px;color:var(--muted)}
+body.layout .formatCard[aria-pressed=true]{border-color:var(--action);background:var(--selected);box-shadow:0 0 0 1px var(--action)}
+.formatCard[aria-pressed=true] i{color:var(--action)}
+body.layout .publicationComposer .mediaActions .drop{min-height:82px;border-radius:12px}
+.selectedMedia{display:grid;gap:6px;margin-top:12px}
+.selectedItem{display:flex;align-items:center;gap:9px;padding:7px;border:1px solid var(--stroke);border-radius:10px;min-width:0}
+.selectedItem :is(img,video){width:46px;height:46px;object-fit:cover;border-radius:7px;flex:none}
+.selectedItem span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.selectedItem button{padding:6px 9px;min-width:28px}
+.captionOptions{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:8px 0}
+.aiToggle{display:flex;gap:7px;align-items:center;font-size:12px;font-weight:600}
+.aiToggle input{width:16px;height:16px;accent-color:var(--action);margin:0}
+.captionOptions select{width:auto;min-width:120px}
+#captionContext{margin:6px 0 10px}
+.publicationComposer #caption{min-height:156px;resize:vertical}
+.publicationComposer #generation{font-size:11px}
+.publicationPreview{position:sticky;top:78px}
+.publicationPreview .previewBox{padding:14px;overflow:hidden}
+.publicationPreview #author{font-size:12px;gap:7px;padding:4px 0 12px}
+.previewMedia :is(img,video){width:100%;max-height:520px;object-fit:contain;border-radius:10px;background:var(--soft)}
+.previewNav{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+.previewNav button{padding:4px 8px;font-size:11px}
+.previewNav button[aria-pressed=true]{background:var(--selected);color:var(--action);border-color:var(--action)}
+.publicationPreview #copy{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.6}
+.publicationPicker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+body.layout .pickerTile{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;text-align:left;padding:6px;border:1px solid var(--stroke);border-radius:12px}
+.pickerTile :is(img,video){width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+.pickerTile span{font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body.layout .pickerTile[aria-pressed=true]{border-color:var(--action);box-shadow:0 0 0 1px var(--action)}
+.pickIndex{position:absolute;right:10px;top:10px;background:#ff923e;color:#13243b;border-radius:50%;width:24px;height:24px;display:grid;place-items:center;font-size:12px}
+@media(max-width:1050px){body.layout .publicationComposer{grid-template-columns:1fr}.publicationPreview{position:static}}
+@media(max-width:550px){.publicationComposer>article{padding:15px}.formatCards{grid-template-columns:repeat(2,1fr)}.publicationPicker{grid-template-columns:repeat(2,minmax(0,1fr))}.captionOptions select{width:100%}}
