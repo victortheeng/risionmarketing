@@ -196,7 +196,7 @@ export class CanvaSync {
     }
     await patch(data=>{
      if(data.assets.some(a=>fresh(a,i)))return false
-     const old=data.assets.filter(a=>a.canvaId===i.id&&!data.queue.some(q=>q.asset===a.id)),remove=new Set(old.map(a=>a.id))
+     const old=data.assets.filter(a=>a.canvaId===i.id&&!data.queue.some(q=>q.asset===a.id||q.assets?.includes(a.id))),remove=new Set(old.map(a=>a.id))
      data.assets=data.assets.filter(a=>!remove.has(a.id))
      data.assets.unshift(...files.map((f,p)=>{const a={...f,id:old[p]?.id||crypto.randomUUID(),canvaId:i.id,canvaKind:i.kind,canvaUpdatedAt:i.updated,canvaPreview:i.kind==='image'};move(a,i.path);return a}))
      return true
