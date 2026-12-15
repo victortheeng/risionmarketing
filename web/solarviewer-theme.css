@@ -245,3 +245,12 @@ body.layout .appearanceChoice[aria-pressed=true]{border-color:var(--action);box-
 .appearanceMock>div{padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:4px}.appearanceMock b{grid-column:1/-1;background:var(--mock-accent);height:9px;border-radius:3px}.appearanceMock i{width:auto;height:28px;mask:none;background:white;border:1px solid #e1e4eb;border-radius:4px}
 @media(max-width:1200px){.weekGrid{grid-template-columns:repeat(7,minmax(118px,1fr))}}
 @media(max-width:700px){body.layout .weekSummary{grid-template-columns:1fr 1fr}.weekProgress{grid-column:1/-1}body.layout .queueBoard{grid-template-columns:1fr}body.layout .queueStats{grid-template-columns:repeat(3,minmax(0,1fr))}.queueStats article{display:grid;gap:4px}.queueStats small{font-size:10px}html[data-appearance="solarviewer"] body.layout section{padding:16px 12px 45px}}
+
+/* Keep brand accents consistent in shared controls; status and format colors remain semantic. */
+html[data-appearance="solarviewer"] body.layout :is(.search:hover,.mode button:hover,.directory:hover,.calDay:hover,.drop:hover){border-color:var(--accent)!important}
+html[data-appearance="solarviewer"] body.layout :is(.formatCard[aria-pressed=true] i,.directory .arrow,.chartTitle>span,.composerStep>span,.mediaActions .drop i,.railBottom button:hover i){color:var(--action)!important}
+html[data-appearance="solarviewer"] body.layout .calDay.today{border-color:var(--accent)!important;background:var(--selected)!important}
+html[data-appearance="solarviewer"] body.layout .calDay.today .dayLine strong{color:var(--action)!important}
+html[data-appearance="solarviewer"] body.layout .weekSlot .slotState{letter-spacing:-.015em}
+html[data-appearance="solarviewer"][data-theme="dark"]{--shadeText:var(--sv-text);--plot:#a86cff}
+html[data-appearance="solarviewer"][data-theme="light"]{--shadeText:var(--sv-text);--plot:#6946b8}
