@@ -40,6 +40,8 @@ Salve o ID público em **Integrações → Google Drive** ou em GOOGLE_CLIENT_ID
 
 ## Canva
 
-Crie uma integração no [Canva Developers](https://www.canva.com/developers/integrations/) com os escopos asset:read e asset:write. Cadastre o retorno exato `https://risionmarketing.netlify.app/api/integrations/canva/callback`. Defina CANVA_CLIENT_ID e CANVA_CLIENT_SECRET na Netlify.
+Crie uma integração no [Canva Developers](https://www.canva.com/developers/integrations/) com os escopos asset:read, asset:write, folder:read, design:content:read e design:meta:read. Cadastre o retorno exato `https://risionmarketing.victorg250928.workers.dev/api/integrations/canva/callback`. Defina CANVA_CLIENT_ID e CANVA_CLIENT_SECRET no Worker de produção em Settings → Variables and Secrets. Salve o segredo como Secret e clique em Deploy.
 
-Em **Integrações → Canva**, autorize sua conta. Abra a prévia de uma imagem e escolha **Enviar ao Canva**. O arquivo vai para os uploads da conta. A autorização local dura até uma hora. Depois, reconecte. A disponibilidade para outros usuários depende das regras de distribuição do Canva.
+Em **Integrações → Canva**, autorize sua conta. Abra a prévia de uma imagem e escolha **Enviar ao Canva**. O arquivo vai para os uploads da conta. Reconecte quando a sessão expirar. A disponibilidade para outros usuários depende das regras de distribuição do Canva.
+
+Em **Publicações → Biblioteca → Importar do Canva**, cole o link do editor ou da pasta. Cada página vira um PNG no Feed. A busca automática verifica novos designs diretamente nessa pasta ao abrir o painel e a cada dez minutos com a aba visível e autorizada. Edições e exclusões no Canva não alteram arquivos importados.

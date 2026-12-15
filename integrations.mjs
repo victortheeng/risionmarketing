@@ -1,3 +1,4 @@
+import {canvaImport} from './canva-import.mjs'
 import {metaLogin} from './meta.mjs'
 const api='https://api.canva.com/rest/v1/'
 const base=bytes=>btoa(String.fromCharCode(...bytes))
@@ -23,14 +24,14 @@ export async function integrations(req,app,env){
  const post=req.method==='POST'&&req.headers.get('X-Rision')==='1'
  if(path.startsWith('meta/'))return metaLogin({url,path,user,env,cookies,cookie,redirect,json,post})
  if(post&&path==='canva/logout'){cookie('canva','',0);return json({})}
- if(!canva)return json({error:'Configure o Canva na Netlify.'},503)
+ if(!canva)return json({error:'Configure o Canva na Cloudflare.'},503)
  const redirect_uri=url.origin+'/api/integrations/canva/callback'
  try{
  if(path==='canva/start'){
   const verifier=safe(crypto.getRandomValues(new Uint8Array(64))),state=crypto.randomUUID()
   cookie('pkce',[user,state,verifier].join('~'),600)
   const code_challenge=safe(new Uint8Array(await crypto.subtle.digest('SHA-256',encode(verifier))))
-  return redirect('https://www.canva.com/api/oauth/authorize?'+new URLSearchParams({client_id:id,redirect_uri,code_challenge,code_challenge_method:'S256',scope:'asset:read asset:write',state,response_type:'code'}))
+  return redirect('https://www.canva.com/api/oauth/authorize?'+new URLSearchParams({client_id:id,redirect_uri,code_challenge,code_challenge_method:'S256',scope:'asset:read asset:write folder:read design:content:read design:meta:read',state,response_type:'code'}))
  }
  if(path==='canva/callback'){
   const [owner,state,code_verifier]=(cookies['__Host-rision-pkce']||'').split('~'),code=url.searchParams.get('code')
@@ -39,11 +40,12 @@ export async function integrations(req,app,env){
   const r=await fetch(api+'oauth/token',{method:'POST',headers:{Authorization:'Basic '+base(encode(id+':'+secret))},body:new URLSearchParams({code_verifier,code,redirect_uri,grant_type:'authorization_code'})})
   const t=await r.json()
   if(!r.ok||!t.access_token)return redirect('/?canva=error')
-  cookie('canva',user+'~'+encodeURIComponent(t.access_token),Math.min(t.expires_in||3600,3600))
+  cookie('canva',user+'~'+encodeURIComponent(t.access_token),Math.min(t.expires_in||3600,86400))
   return redirect('/?canva=ok')
  }
  if(!ready)return json({error:'Reconecte o Canva.'},401)
  const auth={Authorization:'Bearer '+decodeURIComponent(token[1])}
+ if(post&&/^canva[\/](folder|export|progress|image)[\/][a-zA-Z0-9_-]+$/.test(path))return await canvaImport(path,url,auth,json)
  let r
  if(path==='canva/upload'&&post){
   const {id}=await req.json(),a=data.assets.find(a=>a.id===id)

@@ -72,7 +72,7 @@ function directoryPage(){
  const cards=folderCards(path),items=data.assets.filter(a=>filePath(a)===path)
  main.innerHTML='<div class="crumbs">'+crumbs.join(icon('chevron-right'))+'</div>'+
  heading(esc(here.name),'', (path==='Posts'?'':btn('Personalizar','addFolder(true)','pencil'))+btn('Nova pasta','addFolder()','folder-plus')+btn('Adicionar','upload()','plus','primary'))+
- cards+(items.length||!cards?gallery(items):'')
+ (parts[0]==='Posts'||here.name.toLowerCase()==='feed'?'<div style="margin-bottom:16px">'+btn('Importar do Canva','canvaSetup()','cloud-download')+'</div>':'')+cards+(items.length||!cards?gallery(items):'')
 }
 function refreshDirectory(){
  if(page===4)brand()
@@ -161,7 +161,7 @@ async function loadConnections(){
  if(location.search.includes('canva=')){
  const ok=new URLSearchParams(location.search).get('canva')==='ok'
  history.replaceState(null,'',location.pathname)
- toast(ok?'Canva conectado. Escolha a imagem para enviar.':'Não foi possível conectar o Canva.')
+ if(ok)canvaPanel();else toast('Não foi possível conectar o Canva.')
  }
 }
 function integrations(){
@@ -267,11 +267,11 @@ async function exportBrand(drive){
  finally{exporting=false;if(ids.has('')){const a=document.createElement('a');a.href='https://drive.google.com/drive/folders/'+encodeURIComponent(ids.get(''));a.target='_blank';a.rel='noopener';a.textContent=' Abrir pasta';progress.append(a)}}
 }
 function canvaSetup(){
- if(services.canvaReady)return show('Canva','<p>Envie imagens pela prévia de um arquivo.</p>'+btn('Desconectar','disconnectCanva()'))
+ if(services.canvaReady)return canvaPanel()
  if(!services.canva)return show('Canva','<p>Cadastre a integração Canva Connect e configure o ID e o segredo no servidor. Depois, autorize sua conta aqui.</p><p><a href="https://github.com/victortheeng/risionmarketing/blob/main/INTEGRACOES.md" target="_blank" rel="noopener">Ver instruções</a></p>')
  location.assign('/api/integrations/canva/start')
 }
-async function disconnectCanva(){await request('integrations/canva/logout',{method:'POST'});services.canvaReady=false;integrations()}
+async function disconnectCanva(){localStorage.removeItem(workKey('canvaFolder'));await request('integrations/canva/logout',{method:'POST'});services.canvaReady=false;integrations()}
 async function toCanva(id){
  if(!services.canvaReady)return canvaSetup()
  const a=byId(id)

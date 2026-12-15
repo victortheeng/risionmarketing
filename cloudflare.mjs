@@ -10,6 +10,7 @@ export default {
   if(path.startsWith('/api/integrations/')){
    const keyName=Object.keys(env).find(k=>k.trim().toUpperCase()==='META_APP_SECRET')
    const secret=(env.META_APP_SECRET||env[keyName]||'').trim()
+   if(path==='/api/integrations/canva/ready')return Response.json({ready:Boolean(env.CANVA_CLIENT_ID&&env.CANVA_CLIENT_SECRET)},{headers:{'Cache-Control':'no-store'}})
    if(path==='/api/integrations/meta/ready')return Response.json({ready:Boolean(secret)},{headers:{'Cache-Control':'no-store'}})
    return integrations(req,app,key=>key==='META_APP_SECRET'?secret:env[key])
   }
