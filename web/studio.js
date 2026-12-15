@@ -236,7 +236,6 @@ async function start(){
  if(s.data)data=s.data;if(editing&&!job(editing))editing=null;saved=JSON.stringify(data);menu();if(page===0)dashboard();if(page>1)go(page,page===11?currentPath():subdir)
  if(!cloudUser&&!s.data&&localStorage.assets){for(let a of JSON.parse(localStorage.assets)){if(!a.url.startsWith('data:'))continue;let f=await (await fetch(a.url)).blob(),{url}=await request('upload',{method:'POST',body:f});data.assets.push({id:uid(),name:a.name,kind:f.type,cat:'Aplicações',dir:'Aplicações gerais',url})}await persist()}
  }catch(e){toast(e.message);return}
- try{await cleanCanvaFolders();if(page===4||page===3||page>=5&&page<=9||page===11)refreshDirectory()}catch(e){toast(e.message)}
  checkCanvaFolder()
  if(services.metaSession)syncUnified();else restoreMeta()
 }
