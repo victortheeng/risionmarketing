@@ -205,10 +205,15 @@ async function commit(stage){
  if(!account&&stage===3)return toast('Autorize a conta pelo perfil no topo. Você pode salvar o post na fila.')
  if(account){
  if(!q.n&&!account.instagram_business_account)return toast('Instagram profissional não vinculado.')
+ if(!q.n){
+  busy=true
+  try{const ig=account.instagram_business_account.id,profile=await api(ig,{fields:'username'},false,account.access_token);if(!profile.username)throw Error('Conta não identificada.');q.targetUsername=profile.username;const limit=await api(ig+'/content_publishing_limit',{fields:'quota_usage,config'},false,account.access_token),quota=limit.data?.[0];if(stage===3&&Number.isFinite(quota?.quota_usage)&&Number.isFinite(quota?.config?.quota_total)&&quota.quota_usage>=quota.config.quota_total)throw Error('Limite de publicação atingido.')}
+  catch(e){toast('Não foi possível validar o Instagram: '+e.message);return}finally{busy=false}
+ }
  if(q.n&&[1,3].includes(q.type))return toast('Reel e Story estão disponíveis para Instagram. Para Facebook, escolha Imagem ou Vídeo.')
  let native=stage===2&&q.n===1&&q.type===0
  if(native&&(when(q.time)-Date.now()<610000||when(q.time)-Date.now()>29*86400000))return toast('Para fotos no Facebook, escolha entre 11 minutos e 29 dias.')
- if(!confirm((stage===2?'Autorizar envio em '+br(when(q.time)):'Publicar agora')+' em '+net[q.n]+' · '+account.name+'?'+(native?' A programação será enviada ao Facebook.':stage===2?' Mantenha esta aba ativa e conectada.':'')))return
+ if(!confirm((stage===2?'Autorizar envio em '+br(when(q.time)):'Publicar agora')+' em '+net[q.n]+' · '+(q.targetUsername?'@'+q.targetUsername:account.name)+'?'+(native?' A programação será enviada ao Facebook.':stage===2?' Mantenha esta aba ativa e conectada.':'')))return
  q.owner=account.id;q.note='Autorizado · requer aba ativa'
  if(native)q.native=true
  }else return toast('Autorize a conta da Meta antes de agendar. Você pode salvar como rascunho.')
