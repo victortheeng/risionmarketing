@@ -16,17 +16,17 @@ let generation=0,variation=0
 async function suggest(manual=false){
  const input=$('#caption'),note=$('#generation');if(!input||!note)return
  const ids=selectedIds(),assets=ids.map(byId).filter(Boolean),initial=input.value,seq=++generation
- const theme=$('#captionContext')?.value.trim()||'',tone=$('#captionTone')?.value||'profissional',useAI=$('#useAI')?.checked??true
- note.textContent=useAI?'Criando legenda com IA…':'Preparando sugestão local…'
+ const theme=$('#captionContext')?.value.trim()||'',tone=$('#captionTone')?.value||'profissional',useAI=$('#useAI')?.checked??true,length=$('#captionLength')?.value||'media'
+ note.textContent=useAI?(assets.some(a=>a.kind.startsWith('image/'))?'Analisando imagem e textos da arte…':'Criando legenda a partir do contexto…'):'Preparando sugestão local…'
  try{
   let answer,source
   if(useAI){
-   const result=await request('integrations/caption/suggest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,format:draft.type,tone,theme})})
-   answer=result.caption;source='Gerada com IA · revise antes de publicar'
+   const result=await request('integrations/caption/suggest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,format:draft.type,tone,theme,length})})
+   answer=result.caption;source=result.analyzedImages?'IA · '+result.analyzedImages+' imagem(ns) analisada(s) · revise antes de publicar':'IA · baseada no contexto informado'
    if(!answer)throw Error('A IA não retornou uma legenda.')
   }else{
-   answer=localCaption(assets[0]||{name:theme||'energia solar'},++variation)
-   source='Sugestão local · sem IA'
+   answer=localCaption({name:theme||assets[0]?.name||'energia solar'},++variation);if(length==='curta'){const p=answer.split('\n\n');answer=[p[0],p[2],p[3]].filter(Boolean).join('\n\n')}else if(length==='longa'){const p=answer.split('\n\n');p.splice(2,0,'Cada imóvel tem necessidades diferentes. Por isso, avaliar o consumo e as condições de instalação é essencial para definir os próximos passos.');answer=p.join('\n\n')}
+   source='Sugestão local · sem análise da imagem'
   }
   if(seq!==generation||input!==$('#caption')||input.value!==initial||ids.join()!==selectedIds().join())return
   input.value=answer.slice(0,2200);autoText=input.value;note.textContent=source
