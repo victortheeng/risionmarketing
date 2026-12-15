@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 240">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#122858"/><stop offset=".35" stop-color="#795689"/><stop offset=".61" stop-color="#ff995c"/><stop offset=".8" stop-color="#ffe592"/></linearGradient>
+<radialGradient id="halo"><stop stop-color="#fff1ac"/><stop offset=".42" stop-color="#ffb446" stop-opacity=".65"/><stop offset="1" stop-color="#ff8350" stop-opacity="0"/></radialGradient>
+<linearGradient id="fade"><stop stop-color="#0b2142"/><stop offset=".23" stop-color="#0b2142" stop-opacity=".92"/><stop offset=".66" stop-color="#0b2142" stop-opacity="0"/></linearGradient>
+<linearGradient id="panel" x2=".9" y2=".4"><stop stop-color="#ffbd74"/><stop offset=".32" stop-color="#8f78af"/><stop offset=".68" stop-color="#364d92"/><stop offset="1" stop-color="#132958"/></linearGradient>
+<pattern id="cells" width="24" height="22" patternUnits="userSpaceOnUse"><rect width="24" height="22" fill="none" stroke="#cbdfff" stroke-width=".85"/><path d="M12 0V22" stroke="#fff" opacity=".25"/></pattern>
+<g id="array"><rect width="384" height="88" fill="url(#panel)"/><rect width="384" height="88" fill="url(#cells)" stroke="#fdd9b4" stroke-width="2"/><path d="M96 0V88M192 0V88M288 0V88" stroke="#deebff" stroke-width="3"/><path d="M0 91H384" stroke="#091a36" stroke-width="6"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0H780V240H0z"/>
+<circle cx="530" cy="128" r="191" fill="url(#halo)"/><circle cx="530" cy="128" r="51" fill="#fff7ce"/>
+<g fill="none" stroke="#ffedcc" opacity=".26"><circle cx="530" cy="128" r="82"/><circle cx="530" cy="128" r="110"/><circle cx="530" cy="128" r="151"/><circle cx="530" cy="128" r="207"/></g>
+<path fill="#ffc292" opacity=".6" d="M310 90l101-6 19 4 45 2zm266 18 100-8 34 6 57 2zM425 122l36-3 54 3z"/>
+<path fill="#a65b66" d="M0 130L320 90 409 137 457 127 529 154 621 113 667 122 780 73V240H0"/>
+<path fill="#4d406d" d="M0 160L313 114 450 152 483 147 540 175 660 140 780 110V240H0"/>
+<path fill="#212c57" d="M0 149L310 132 444 175 609 191 780 120V240H0"/>
+<path fill="#0b2142" d="M0 180L346 151 511 206 780 156V240H0"/>
+<use href="#array" transform="matrix(.6 -.1 .5 .46 357 176)"/>
+<use href="#array" transform="matrix(.92 -.15 .64 .78 480 191)"/>
+<use href="#array" transform="matrix(.91 -.15 .64 .78 111 251)"/>
+<path fill="url(#fade)" d="M0 0H780V240H0z"/>
+</svg>

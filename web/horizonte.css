@@ -1,0 +1,73 @@
+/* Superfícies e tipografia do SolarViewer */
+html:root {--lift:0 6px 26px #1229480a,0 1px 3px #12294805;--sun:#ff943d}
+html:root:not([data-theme=dark]){--canvas:#f4f6fb;--stroke:#e1e7f1;--ink:#142843;--muted:#586b84}
+html:root[data-theme=dark]{--canvas:#080f1d;--surface:#111f33;--stroke:#26364e;--soft:#192b43;--sub:#0d192b;--lift:0 8px 28px #0002}
+html body.layout,html body.layout :is(button,select,input,textarea,small,time,.nav-item,.axis){font-family:DM,Arial,sans-serif!important}
+html body.layout :is(h1,h2,h3,.measure,.hole strong,.accountStrip strong,.profileStats b){font-family:Jakarta,DM,sans-serif!important;letter-spacing:-.04em;font-weight:750}
+body.layout .title h1{font-size:clamp(23px,2vw,32px)}
+body.layout .title>div:first-child{border:0;padding:0}
+body.layout .title p{margin-top:5px}
+body.layout header{box-shadow:0 2px 15px #0d244308;border-bottom:1px solid var(--stroke)}
+body.layout header .search{border-radius:12px;background:var(--canvas)}
+body.layout :is(article,.charts>article,.plan,.plan+article,.lane,.file,button.directory,.previewBox,dialog){border-radius:18px;box-shadow:var(--lift);border-color:var(--stroke)}
+body.layout dialog{box-shadow:0 28px 90px #03112645}
+body.layout dialog::backdrop{background:#04112785;backdrop-filter:blur(6px)}
+body.layout :is(input,textarea,select,button,.period){border-radius:11px}
+body.layout :is(input,textarea,select,button,a):focus-visible{outline:3px solid #4499f7;outline-offset:2px}
+body.layout :is(.primary,#side .compose){color:#162139;background:linear-gradient(115deg,#ffb454,#ff8736);box-shadow:0 4px 12px #f6872526;border:0;font-weight:750}
+body.layout #side{background:radial-gradient(ellipse at 0 0,#193962,transparent 55%),#091931!important}
+body.layout #side .compose{margin:14px 18px 4px;justify-content:center;min-height:43px;display:flex;align-items:center;gap:9px;padding:9px}
+#side .compose i{color:inherit;width:19px;height:19px}
+body.v17-collapsed #side .compose{margin-inline:auto;width:42px}
+.v17-collapsed .compose span{display:none}
+html body.layout:not(.v17-collapsed) #side .v16-navbox>summary{border-radius:12px!important;min-height:46px;font-size:15px}
+html body.layout:not(.v17-collapsed) #side .v16-navbox[open]>summary{background:linear-gradient(100deg,#ffffff20,#ffffff08)!important;box-shadow:inset 3px 0 #ff9841!important}
+body.layout .mediaActions .drop{background:var(--sub);border:1.5px dashed color-mix(in srgb,var(--muted) 50%,var(--surface));border-radius:16px;min-height:110px}
+.mediaActions .drop i{color:var(--action)}
+body.layout :is(.drop,.directory,.calDay):hover{border-color:var(--sun);background:var(--selected)}
+body.layout td{padding-block:16px}
+body.layout tr:hover td{background:var(--sub)}
+body.layout .accountStrip{background:#0b2142 url(horizonte.svg) right center/auto 100% no-repeat;display:grid;grid-template-columns:max-content auto;justify-content:start;align-content:center;gap:20px 28px;padding:26px 32px;border-radius:21px;min-height:165px;box-shadow:0 10px 22px #0a25451a}
+body.layout .accountStrip button{justify-self:start;border:1px solid #ffffff40;color:white;background:#ffffff18;backdrop-filter:blur(12px);grid-area:1/2;font-size:13px}
+body.layout .accountStrip button:hover{background:#ffffff30}
+body.layout .igIdentity>span{width:48px;height:48px;border-radius:15px}
+body.layout .accountStrip strong{font-size:22px}
+body.layout .profileStats{grid-column:1/-1;background:none;padding:0;border:0;gap:24px}
+body.layout .profileStats div+div{padding-left:24px}
+body.layout .profileStats b{font-size:24px}
+body.layout .openingNote{font-size:13px;margin:0 0 14px;color:var(--muted)}
+body.layout .kpi{border-radius:18px;background:linear-gradient(125deg,var(--surface) 50%,color-mix(in srgb,var(--tone) 7%,var(--surface)));border:1px solid var(--stroke);box-shadow:var(--lift)}
+body.layout .kpi .row{color:var(--muted);font-weight:600}
+body.layout .kpi .row span{background:color-mix(in srgb,var(--tone) 14%,var(--surface));color:color-mix(in srgb,var(--tone) 80%,var(--ink));box-shadow:none;border-radius:12px}
+body.layout .kpi .measure{font-size:clamp(26px,2.2vw,38px);font-variant-numeric:tabular-nums}
+body.layout .mini{height:38%;width:37%;bottom:10%;right:6%}
+body.layout .chartTitle{font-size:17px}
+@media(prefers-reduced-motion:no-preference){
+ body.layout :is(.kpi,.directory,.file,.primary,.compose){transition:transform .2s,box-shadow .2s}
+ body.layout :is(.directory,.file,.primary,.compose):hover{transform:translateY(-2px);box-shadow:0 9px 18px #11274918}
+}
+@media(max-width:1200px){
+ body.layout .accountStrip{background-image:linear-gradient(90deg,#0b2142 20%,#0b2142ad 52%,transparent 78%),url(horizonte.svg);background-size:cover,auto 100%;padding:22px;gap:16px}
+ body.layout .profileStats{width:auto;gap:12px}
+ body.layout .profileStats div+div{padding-left:12px}
+}
+@media(max-width:760px){
+ body.layout .accountStrip{padding:18px;grid-template-columns:1fr;gap:14px;background-size:cover,auto 155px;background-position:center,right top;background-image:linear-gradient(0deg,#0b2142 30%,transparent 75%),linear-gradient(90deg,#0b2142 8%,#0b2142aa 52%,transparent),url(horizonte.svg);background-size:cover,cover,auto 155px;background-position:center,center,82% top}
+ body.layout .accountStrip button{grid-area:auto;padding:7px 12px}
+ body.layout .accountStrip strong{font-size:19px}
+ body.layout .profileStats{justify-content:space-between;gap:6px}
+ body.layout .profileStats div+div{padding-left:8px}
+ body.layout .profileStats b{font-size:19px}
+ body.layout .profileStats small{font-size:11px}
+ body.layout .kpi .row{font-size:13px;gap:6px}
+ body.layout .kpi .row span{width:28px;height:28px;border-radius:9px}
+ body.layout .mini{width:30%;height:24%}
+}
+body.layout:not(.v17-collapsed) #side button.compose{width:calc(100% - 36px);flex-shrink:0}
+body.layout.v17-collapsed #side button.compose{width:42px;margin-inline:auto}
+.plotHead,.plotMode{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.plotMode{padding:3px;border-radius:12px;background:var(--soft);gap:2px}
+body .plotMode button{padding:6px;background:transparent;border:none;color:var(--muted);border-radius:9px}
+body .plotMode button[aria-pressed=true]{background:var(--surface);color:var(--action);box-shadow:0 2px 5px #03112617}
+.plotMode i{width:16px;height:16px}
+@media(max-width:480px){body.layout .plotHead .chartTitle{font-size:15px;gap:6px}.plotHead .chartTitle span{display:none}}
