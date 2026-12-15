@@ -83,7 +83,7 @@ export async function integrations(req,app,env){
    if(!ig||!/^\d+$/.test(ig))return json({error:'Instagram profissional não vinculado à página.'},409)
    const profile=await read(ig,'username')
    const limit=await read(ig+'/content_publishing_limit','quota_usage,config')
-   return json({username:profile.username,quota:limit.data?.[0]?.quota_usage,mode:'Servidor'})
+   return json({username:profile.username,quota:limit.data?.[0]?.quota_usage,quotaTotal:limit.data?.[0]?.config?.quota_total,mode:'Servidor'})
   }catch(e){return json({error:'Não foi possível validar a publicação: '+String(e.message||'Meta indisponível').slice(0,100)},502)}
  }
  if(path.startsWith('meta/'))return metaLogin({url,path,user,env,cookies,cookie,redirect,json,post})
