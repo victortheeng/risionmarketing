@@ -28,20 +28,50 @@ export async function metaLogin({url,path,user,env,cookies,cookie,redirect,json,
   if(!r.ok||!token||!/^[\w.\-]+$/.test(token))return fail()
   const info=await get('debug_token',{input_token:token},appId+'|'+secret)
   if(!info.data?.is_valid||String(info.data.app_id)!==appId)return fail()
-  const ids=new Set((info.data.granular_scopes||[]).filter(s=>s.scope==='instagram_basic').flatMap(s=>s.target_ids||[]))
-  if(!ids.size){
-   const pages=await get('me/accounts',{fields:'instagram_business_account',limit:100})
-   for(const p of pages.data)if(p.instagram_business_account)ids.add(p.instagram_business_account.id)
+  const scopes=info.data.granular_scopes||[]
+  const targets=prefix=>scopes.filter(s=>s.scope?.startsWith(prefix)).flatMap(s=>s.target_ids||[])
+  const ids=new Set([...targets('instagram_'),env('META_IG_ID')].filter(Boolean))
+  const checked=new Set()
+  let sawProfile=false
+  const read=(p,fields)=>get(p,{fields,...(p.includes('/')?{limit:100}:{})}).catch(()=>null)
+  async function match(id,profile){
+   if(!/^\d+$/.test(id)||(!profile?.username&&checked.has(String(id))))return false
+   checked.add(String(id))
+   const p=profile?.username?profile:await read(id,'username')
+   if(!p?.username)return false
+   sawProfile=true
+   if(p.username.trim().replace(/^@/,'').toLowerCase()!=='rision.solar')return false
+   cookie('meta',[user,id,token].join('~'),86400)
+   return true
   }
-  for(const id of ids){
+  const ok=()=>redirect('/?meta=ok')
+  for(const id of [...ids].slice(0,12))if(await match(id))return ok()
+  // A target can be a Page rather than the Instagram professional account.
+  const pages=await read('me/accounts','instagram_business_account')
+  for(const p of pages?.data||[]){
+   const ig=p.instagram_business_account
+   if(ig&&await match(ig.id))return ok()
+   if(checked.size>=22)break
+  }
+  for(const id of [...new Set([...targets('pages_'),...ids])].slice(0,5)){
    if(!/^\d+$/.test(id))continue
-   const profile=await get(id,{fields:'username'}).catch(()=>null)
-   if(profile?.username?.toLowerCase()==='rision.solar'){
-    cookie('meta',[user,id,token].join('~'),86400)
-    return redirect('/?meta=ok')
-   }
+   const p=await read(id,'instagram_business_account')
+   if(p?.instagram_business_account&&await match(p.instagram_business_account.id))return ok()
   }
-  return redirect('/?meta=profile')
+  // Business assets can be assigned without a linked Facebook Page.
+  const businesses=await read('me/businesses','id')
+  const owners=new Set([...targets('business_management'),info.data.business_id,...(businesses?.data||[]).map(b=>b.id)])
+  const edges=['me/assigned_instagram_accounts']
+  for(const id of [...owners].filter(x=>/^\d+$/.test(x)).slice(0,5)){
+   edges.push(id+'/owned_instagram_accounts',id+'/client_instagram_accounts')
+  }
+  for(const edge of edges){
+   const list=await read(edge,'id,username')
+   for(const p of list?.data||[])if(p.username&&await match(p.id,p))return ok()
+  }
+  const basic=info.data.scopes?.includes('instagram_basic')||scopes.some(s=>s.scope==='instagram_basic')
+  return redirect('/?meta='+(!basic?'permission':sawProfile?'other':checked.size?'unreadable':'empty'))
+
  }
  if(path!=='meta/metrics'||owner!==user||!token||!/^\d+$/.test(ig))return json({},401)
  const [profile,media]=await Promise.all([instagramSummary(ig,get),get(ig+'/media',{fields:'caption,timestamp,media_product_type,media_type,media_url,thumbnail_url,like_count,comments_count',limit:100})])

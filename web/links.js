@@ -145,7 +145,17 @@ function addColor(index=data.colors.length){
 async function loadConnections(){
  try{services=await request('integrations/status')}catch{services={}}
  const metaResult=new URLSearchParams(location.search).get('meta')
- if(metaResult){history.replaceState(null,'',location.pathname);toast(metaResult==='ok'?'Instagram autorizado':metaResult==='profile'?'Selecione o perfil @rision.solar.':'Confira a configuração do login da Meta.')}
+ if(metaResult){
+  history.replaceState(null,'',location.pathname)
+  const messages=new Map([
+   ['permission','A autorização não incluiu instagram_basic. Confira essa permissão na configuração de login da Meta.'],
+   ['other','A Meta retornou outro perfil. Reconecte pelo portfólio risiontech e escolha @rision.solar.'],
+   ['empty','A Meta não retornou contas do Instagram. Confira os ativos atribuídos no portfólio risiontech.'],
+   ['unreadable','A Meta retornou identificadores, mas não conseguimos ler o perfil. Confira o acesso a @rision.solar em Contas do Instagram.']
+  ])
+  if(metaResult==='ok')toast('Instagram autorizado')
+  else show('Conexão do Instagram','<p>'+esc(messages.get(metaResult)||'Confira a configuração do login da Meta.')+'</p>'+btn('Tentar novamente','settings()','refresh-cw'))
+ }
  if(services.metaAppId&&!appId)appId=services.metaAppId
  if(services.googleId||localStorage.driveClient)googleScript()
  if(location.search.includes('canva=')){

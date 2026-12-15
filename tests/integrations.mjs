@@ -59,3 +59,18 @@ assert.equal((await endpoint('meta/callback?code=no&state=bad')).headers.get('lo
 global.fetch=async url=>Response.json(url.includes('oauth/access_token')?{access_token:'mock'}:url.includes('debug_token')?{data:{app_id:'1806810747095750',is_valid:true,granular_scopes:[{scope:'instagram_basic',target_ids:['123']}]}}:{username:'rision.solar'})
 const callback=await endpoint('meta/callback?code=test&state='+login.searchParams.get('state'),start.headers.get('set-cookie').split(';')[0])
 assert.equal(callback.headers.get('location'),'/?meta=ok')
+const originalMeta=global.fetch
+for(const outcome of ['page','business','other','empty']){
+ global.fetch=async url=>{
+  if(url.includes('oauth/access_token')||url.includes('debug_token'))return originalMeta(url)
+  const u=new URL(url)
+  if(outcome==='page'&&u.pathname.endsWith('/me/accounts'))return Response.json({data:[{instagram_business_account:{id:'456'}}]})
+  if(u.pathname.endsWith('/456'))return Response.json({username:'rision.solar'})
+  if(outcome==='business'&&u.pathname.endsWith('/me/businesses'))return Response.json({data:[{id:'777'}]})
+  if(u.pathname.endsWith('/777/owned_instagram_accounts'))return Response.json({data:[{id:'789',username:'rision.solar'}]})
+  if(outcome==='other'&&u.pathname.endsWith('/123'))return Response.json({username:'other'})
+  return Response.json({data:[]})
+ }
+ const res=await endpoint('meta/callback?code=test&state='+login.searchParams.get('state'),start.headers.get('set-cookie').split(';')[0])
+ assert.equal(res.headers.get('location'),'/?meta='+({other:'other',empty:'unreadable'}[outcome]||'ok'))
+}
