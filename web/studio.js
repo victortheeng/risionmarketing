@@ -1,4 +1,4 @@
-const folders=['Aplicações','Logo','Manual da marca','Papelaria','Redes sociais'],sub=[['Papéis de parede','Aplicações gerais','Texturas'],[],[],['Camiseta','Cartão de visita','Crachá'],['Posts','Reels','Carrosséis','Stories','Vídeos']],symbols=['wallpaper','swatch-book','book-open','shirt','instagram'],types=['Imagem','Reel','Vídeo','Story'],typeIcon=['image','clapperboard','video','circle-play'],pages=['Dashboard','Nova publicação','Fila de publicação','Biblioteca','Identidade visual',...folders,'Cronograma'],pageIcons=['layout-dashboard','plus','list-ordered','images','grid-2x2',...symbols,'calendar-days'],art=nav.innerHTML
+const folders=['Aplicações','Logo','Manual da marca','Papelaria','Redes sociais'],sub=[['Papéis de parede','Aplicações gerais','Texturas'],[],[],['Camiseta','Cartão de visita','Crachá'],['Posts','Reels','Carrosséis','Stories','Vídeos']],symbols=['wallpaper','swatch-book','book-open','shirt','instagram'],types=['Feed','Reels','Vídeo','Story','Carrossel'],typeIcon=['image','clapperboard','video','circle-play','layers-3'],pages=['Dashboard','Nova publicação','Fila de publicação','Biblioteca','Identidade visual',...folders,'Cronograma'],pageIcons=['layout-dashboard','plus','list-ordered','images','grid-2x2',...symbols,'calendar-days'],art=nav.innerHTML
 let data={assets:[],queue:[],colors:['#071632','#142E50','#5085AE','#FF8027','#FFB673','#FFFFFF'],guide:''},rev='',ready=false,connected=false,stamp='',folder='',subdir='',editing=null,chosen=null,busy=false
 const btn=(t,f,i='',c='')=>'<button class="'+c+'" onclick="'+f+'">'+(i?icon(i):'')+t+'</button>',close=()=>modal.close(),uid=()=>crypto.randomUUID(),byId=id=>data.assets.find(a=>a.id===id),job=id=>data.queue.find(q=>q.id===id),statusLabel=()=>connected?(account?.name||'Rision Solar')+' · Atualizado às '+stamp+sourceWarning:(account?(sourceWarning?'Meta'+sourceWarning:'Sincronizando'):'Instagram e Facebook · Sem sincronização'),select=(id,values,v)=>'<select id="'+id+'">'+values.map((s,i)=>'<option value="'+i+'" '+(v===i?'selected':'')+'>'+s+'</option>').join('')+'</select>',empty=(t,i='folder-open')=>'<div class="empty">'+icon(i)+t+'</div>',br=t=>new Date(t).toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}),local=t=>new Date(+new Date(t)-10800000).toISOString().slice(0,16),when=s=>Date.parse(s+'-03:00')
 function tick(){$('#time').textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Recife'})}tick();setInterval(tick,15000)
@@ -31,15 +31,56 @@ const visual=a=>/^(image\/(jpeg|png|webp|avif|gif)|video\/(mp4|webm|quicktime))$
 function gallery(items,pick=false){return items.length?'<div class="gallery">'+items.map(a=>'<div class="file"><button style="width:100%;display:block;padding:0;border:0;text-align:left" onclick="'+(pick?'choose':'view')+'(\''+a.id+'\')">'+media(a)+'<span class="caption">'+esc(a.name)+'</span></button>'+(pick?'':'<div class="actions"><a download="'+esc(a.name)+'" href="'+esc(a.url)+'">Baixar</a>'+(visual(a)?btn('Usar',"choose('"+a.id+"')",'send'):'')+'</div>')+'</div>').join('')+'</div>':empty('Nenhum arquivo nesta pasta')}
 function view(id){let a=byId(id);show('Arquivo','<div class="previewBox">'+media(a,true)+'</div><p style="overflow-wrap:anywhere">'+esc(a.name)+'</p><div class="actions"><a href="'+esc(a.url)+'" download="'+esc(a.name)+'">Baixar</a>'+btn('Mover',"moveFile('"+id+"')",'folders')+btn('Copiar link',"copyLink('"+id+"')",'copy')+(a.kind.startsWith('image/')?btn('Enviar ao Canva',"toCanva('"+id+"')",'image'):'')+btn('Excluir',"erase('"+id+"')",'trash-2')+'</div><p>Link privado · Abrir o <a href="https://www.canva.com/" target="_blank" rel="noopener">Canva</a>.</p>')}
 async function copyLink(id){try{await navigator.clipboard.writeText(location.origin+byId(id).url);toast('Link privado copiado')}catch{toast('Cópia indisponível no navegador.')}}
-async function erase(id){if(data.queue.some(q=>q.asset===id))return toast('Arquivo em uso na fila.');if(!confirm('Excluir o arquivo?'))return;let a=byId(id);data.assets=data.assets.filter(x=>x!==a);if(await persist()){if(chosen===id)chosen=null;go(page,page===11?currentPath():subdir);await request(a.url.slice(5),{method:'DELETE'})}}
+async function erase(id){if(data.queue.some(q=>mediaIds(q).includes(id)))return toast('Arquivo em uso na fila.');if(!confirm('Excluir o arquivo?'))return;let a=byId(id);data.assets=data.assets.filter(x=>x!==a);if(await persist()){if(chosen===id)chosen=null;draft.assets=mediaIds(draft).filter(x=>x!==id);go(page,page===11?currentPath():subdir);await request(a.url.slice(5),{method:'DELETE'})}}
+const igFolders={0:'Posts',1:'Reels',3:'Stories',4:'Carrosséis'}
+function mediaIds(q){return Array.isArray(q?.assets)?[...new Set(q.assets.filter(Boolean))]:q?.asset?[q.asset]:[]}
+function selectedIds(){return mediaIds({...draft,asset:chosen})}
+function formatOptions(n){return n?[[0,'Foto'],[2,'Vídeo']]:[[0,'Feed'],[1,'Reels'],[4,'Carrossel'],[3,'Story']]}
+function validType(n,t){return formatOptions(n).some(([i])=>i===t)?t:n?0:t===2?1:0}
+function matchesFormat(a,n,t){if(!a||!visual(a))return false;return [1,2].includes(t)?a.kind.startsWith('video/'):[0,4].includes(t)?a.kind.startsWith('image/'):true}
+function libraryItems(n,t){return data.assets.filter(a=>matchesFormat(a,n,t)&&(n||filePath(a)==='Redes sociais/'+igFolders[t]))}
+function setSelected(ids){draft.assets=[...new Set(ids)].slice(0,draft.type===4?10:1);chosen=draft.asset=draft.assets[0]||null}
 async function upload(pick=false){
- let input=document.createElement('input');input.type='file';input.multiple=!pick;if(pick||page<=3)input.accept='image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm'
- let cat=page>=5?folder:'Posts',dir=subdir
+ if(pick)readDraft()
+ const n=draft.n||0,t=validType(n,draft.type)
+ let input=document.createElement('input');input.type='file';input.multiple=!pick||t===4
+ if(pick||page<=3)input.accept=pick?([1,2].includes(t)?'video/mp4,video/quicktime,video/webm':[0,4].includes(t)?'image/jpeg,image/png,image/webp':'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm'):'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm'
+ let cat=pick&&!n?'Redes sociais':page>=5?folder:'Posts',dir=pick&&!n?igFolders[t]:subdir
  input.onchange=async()=>{if(!input.files.length)return
- try{let last;for(let f of input.files){if(f.size>90000000||!f.size)throw Error('Use um arquivo de até 90 MB.');toast('Enviando '+f.name);let {url}=await request('upload',{method:'POST',body:f});last=uid();data.assets.unshift({url,id:last,kind:f.type,name:f.name,cat,dir});if(!await persist())return}toast('Arquivos salvos');if(pick)choose(last);else refreshDirectory()}catch(e){toast(e.message)}};input.click()}
+ try{
+ const files=Array.from(input.files)
+ if(pick&&t===4&&selectedIds().length+files.length>10)throw Error('O carrossel permite até 10 imagens.')
+ if(pick&&files.some(f=>!matchesFormat({kind:f.type},n,t)))throw Error('Escolha arquivos compatíveis com o formato.')
+ if(files.some(f=>f.size>90000000||!f.size))throw Error('Use arquivos de até 90 MB.')
+ const ids=[]
+ for(let f of files){toast('Enviando '+f.name);let {url}=await request('upload',{method:'POST',body:f});const id=uid();data.assets.unshift({url,id,kind:f.type,name:f.name,cat,dir});ids.push(id);if(!await persist())return}
+ toast('Arquivos salvos');if(pick){setSelected(t===4?[...selectedIds(),...ids]:ids);go(1)}else refreshDirectory()
+ }catch(e){toast(e.message)}};input.click()
+}
 function library(){directoryPage()}
-function choose(id){if(page===1)readDraft();if(chosen!==id&&draft.caption&&draft.caption===autoText)draft.caption='';chosen=id;if(page!==1){draft={};editing=null}if(draft.type!==3)draft.type=byId(id).kind.startsWith('video')?(draft.type===2?2:1):0;go(1)}
-function picker(){show('Escolher mídia','<br>'+btn('Enviar do dispositivo','upload(true)','upload','primary')+gallery(data.assets.filter(visual),true))}
+function choose(id){
+ const a=byId(id);if(!a)return
+ if(page===1)readDraft();else{draft={n:0,type:0};editing=null;chosen=null;const match=Object.entries(igFolders).find(([k,v])=>filePath(a)==='Redes sociais/'+v);draft.type=match?+match[0]:a.kind.startsWith('video/')?1:0}
+ if(!matchesFormat(a,draft.n||0,draft.type))return toast('Mídia incompatível com o formato.')
+ setSelected(draft.type===4?[...selectedIds(),id]:[id]);go(1)
+}
+let pickerSelection=[]
+function picker(){
+ readDraft();const n=draft.n||0,t=validType(n,draft.type);pickerSelection=selectedIds().filter(id=>libraryItems(n,t).some(a=>a.id===id));renderPicker()
+}
+function renderPicker(){
+ const n=draft.n||0,t=validType(n,draft.type),items=libraryItems(n,t),multi=t===4
+ show('Biblioteca · '+(formatOptions(n).find(([i])=>i===t)?.[1]||'Mídia'),'<p class="muted">'+(n?'Arquivos compatíveis':esc('Redes sociais / '+igFolders[t]))+(multi?' · Selecione de 2 a 10 imagens na ordem desejada.':' · Escolha um arquivo.')+'</p><div class="actions">'+btn('Enviar do dispositivo','upload(true)','upload')+(multi?btn('Usar '+pickerSelection.length+' selecionadas','confirmPicker()','check','primary'):'')+'</div><div class="publicationPicker">'+(items.length?items.map(a=>{const order=pickerSelection.indexOf(a.id);return '<button type="button" class="pickerTile" aria-pressed="'+(order>=0)+'" onclick="pickMedia(\''+a.id+'\')">'+media(a)+'<span>'+esc(a.name)+'</span>'+(order>=0?'<b class="pickIndex">'+(order+1)+'</b>':'')+'</button>'}).join(''):empty('Nenhum arquivo compatível nesta pasta.','folder-open'))+'</div>')
+}
+function pickMedia(id){
+ if(draft.type!==4)return choose(id)
+ const pos=pickerSelection.indexOf(id)
+ if(pos>=0)pickerSelection.splice(pos,1);else if(pickerSelection.length<10)pickerSelection.push(id);else return toast('Limite de 10 imagens.')
+ renderPicker()
+}
+function confirmPicker(){if(pickerSelection.length<2)return toast('Escolha pelo menos duas imagens.');setSelected(pickerSelection);go(1)}
+function reorderMedia(i,d){readDraft();const ids=selectedIds();if(i+d<0||i+d>=ids.length)return;[ids[i],ids[i+d]]=[ids[i+d],ids[i]];setSelected(ids);editor()}
+function removeMedia(i){readDraft();const ids=selectedIds();ids.splice(i,1);setSelected(ids);editor()}
 function brand(){
  if(page===4){main.innerHTML=heading('Identidade visual','Rision Solar',btn('Exportar','exportDialog()','cloud-download')+btn('Nova pasta','addFolder()','folder-plus','primary'))+'<article><div class="row between"><h2>Paleta de cores</h2>'+btn('Nova cor','addColor()','plus','link')+'</div><div class="swatches">'+data.colors.map((c,i)=>'<div><button class="colorChip" aria-label="Editar cor '+esc(c)+'" style="background:'+esc(c)+'" onclick="addColor('+i+')"></button><div class="row">'+btn(c.toUpperCase(),'copyColor('+i+')','copy')+btn('','color('+i+')','x')+'</div></div>').join('')+'</div></article><br><h2>Materiais da marca</h2>'+folderCards('')+'<article><details><summary>Orientações da marca</summary><textarea id="guide" placeholder="Tipografia e tom de voz">'+esc(data.guide)+'</textarea>'+btn('Salvar',"saveGuide()",'check')+'</details></article>';return}
  directoryPage()
@@ -50,29 +91,37 @@ async function color(i,v){if(v)data.colors[i]=v;else if(confirm('Excluir esta co
 async function copyColor(i){try{await navigator.clipboard.writeText(data.colors[i].toUpperCase());toast('Cor copiada')}catch{toast('Não foi possível copiar.')}}
 let draft={}
 chosen=draft.asset;editing=draft.id
-function readDraft(){if(!$('#caption'))return;draft={asset:chosen,id:editing,n:+$('#network').value,type:+$('#format').value,caption:$('#caption').value,time:$('#when')?.value||''};localStorage.setItem(workKey('composer'),JSON.stringify(draft))}
+function readDraft(){if(!$('#caption'))return;draft={...draft,asset:chosen,assets:selectedIds(),id:editing,n:+$('#network').value,type:+$('#format').value,caption:$('#caption').value,time:$('#when')?.value||'',useAI:$('#useAI')?.checked??true,tone:$('#captionTone')?.value||'profissional',captionContext:$('#captionContext')?.value||'',shareToFeed:$('#shareToFeed')?.checked??true};localStorage.setItem(workKey('composer'),JSON.stringify(draft))}
 function reset(){draft={};editing=chosen=null;localStorage.removeItem(workKey('composer'))}
 function edit(id){let q=job(id);if(!q)return;if(q.stage>=3||q.remote||q.container&&q.stage===2)return show(q.stage===2?'Agendado na rede':'Publicação','<p>'+esc(q.caption)+'</p><p>'+esc(q.note||'')+'</p>'+btn('Duplicar',"duplicate('"+id+"')",'copy'));draft={...q};editing=id;chosen=q.asset;go(1)}
 function duplicate(id){draft={...job(id),time:''};editing=null;chosen=draft.asset;go(1)}
 function editor(){
- let a=byId(chosen),scheduled=!!draft.time
- main.innerHTML=heading(editing?'Editar publicação':'Nova publicação','Rision Solar',btn('Limpar','reset();editor()','x'))+
- '<div class="grid composer"><article><h2>Conteúdo</h2><div class="row"><div class="field"><label for="network">Rede</label>'+select('network',net,draft.n)+'</div><div class="field"><label for="format">Formato</label>'+select('format',types,draft.type)+'</div></div>'+
- '<div class="mediaActions">'+btn(a?'Trocar mídia':'Escolher da biblioteca','picker()','images','drop')+btn('Enviar arquivo','upload(true)','upload','drop')+'</div>'+
- '<div id="captionArea"><div class="row between"><label for="caption">Legenda</label>'+btn('Sugerir legenda','suggest(true)','sparkles','link ai')+'</div><textarea id="caption" maxlength="2200" placeholder="Escolha a mídia para receber uma sugestão ou escreva aqui…">'+esc(draft.caption)+'</textarea><div class="muted" id="generation"></div></div>'+
- '<div class="mode">'+btn('Publicar agora','setMode(false)','send')+btn('Agendar','setMode(true)','calendar-clock')+'</div><div id="timeArea"></div><div class="actions between">'+btn('Salvar rascunho','commit(0)','notebook-pen')+'<button class="primary" id="submitPost"></button></div><p id="note"></p>'+(editing?btn('Excluir da fila','removeJob()','trash-2','link'):'')+'</article>'+
- '<article><h2>Prévia</h2><div class="previewBox"><div class="row" id="author"></div>'+(a?media(a,true):empty('Escolha uma imagem ou vídeo','image'))+'<p id="copy"></p></div></article></div>'
+ draft.n=draft.n||0;draft.type=validType(draft.n,draft.type)
+ setSelected(selectedIds().filter(id=>matchesFormat(byId(id),draft.n,draft.type)))
+ const ids=selectedIds(),a=byId(ids[0]),scheduled=!!draft.time,multi=draft.type===4
+ const formats=formatOptions(draft.n)
+ main.innerHTML=heading(editing?'Editar publicação':'Nova publicação','Planeje e publique seus conteúdos em um só lugar.',btn('Limpar','reset();editor()','x'))+
+ '<div class="grid composer publicationComposer"><article><div class="composerStep"><span>01</span><div><h2>Conteúdo</h2><p>Escolha a rede e o formato</p></div></div><div class="row"><div class="field"><label for="network">Rede social</label>'+select('network',net,draft.n)+'</div></div><label for="format">Formato</label><select id="format" class="formatSelect">'+formats.map(([k,label])=>'<option value="'+k+'" '+(k===draft.type?'selected':'')+'>'+label+'</option>').join('')+'</select><div class="formatCards">'+formats.map(([k,label])=>'<button type="button" class="formatCard" aria-pressed="'+(k===draft.type)+'" onclick="changeFormat('+k+')">'+icon(typeIcon[k])+'<b>'+label+'</b><small>'+({0:'1 imagem',1:'1 vídeo',2:'1 vídeo',3:'1 mídia',4:'2–10 imagens'})[k]+'</small></button>').join('')+'</div>'+
+ '<div class="mediaActions">'+btn(ids.length?'Escolher outras mídias':'Escolher da biblioteca','picker()','images','drop')+btn('Enviar arquivo','upload(true)','upload','drop')+'</div>'+
+ (ids.length?'<div class="selectedMedia">'+ids.map((id,k)=>'<div class="selectedItem">'+media(byId(id))+'<span><b>'+(k+1)+'.</b> '+esc(byId(id)?.name)+'</span>'+(multi?btn('↑','reorderMedia('+k+',-1)')+btn('↓','reorderMedia('+k+',1)'):'')+btn('','removeMedia('+k+')','x')+'</div>').join('')+'</div>':'')+
+ '<div class="composerStep"><span>02</span><div><h2>Legenda e ajustes</h2><p>Personalize a comunicação</p></div></div><div id="captionArea"><div class="row between"><label for="caption">Legenda</label>'+btn('Sugerir legenda','suggest(true)','sparkles','link ai')+'</div><div class="captionOptions"><label class="aiToggle"><input type="checkbox" id="useAI" '+(draft.useAI!==false?'checked':'')+'> Usar inteligência artificial</label><select id="captionTone" aria-label="Tom da legenda">'+['profissional','educativo','comercial','descontraído'].map(t=>'<option '+(draft.tone===t?'selected':'')+'>'+t+'</option>').join('')+'</select></div><input id="captionContext" maxlength="300" placeholder="Tema ou informação extra (opcional)" value="'+esc(draft.captionContext)+'"><textarea id="caption" maxlength="2200" placeholder="Escreva sua legenda ou gere uma sugestão…">'+esc(draft.caption)+'</textarea><div class="row between muted"><span id="generation"></span><span id="captionCount"></span></div></div>'+
+ (draft.type===1?'<label class="aiToggle"><input type="checkbox" id="shareToFeed" '+(draft.shareToFeed!==false?'checked':'')+'> Exibir Reel também no feed</label>':'')+
+ '<div class="composerStep"><span>03</span><div><h2>Publicação</h2><p>Envie agora ou escolha um horário</p></div></div><div class="mode">'+btn('Publicar agora','setMode(false)','send')+btn('Agendar','setMode(true)','calendar-clock')+'</div><div id="timeArea"></div><div class="actions between">'+btn('Salvar rascunho','commit(0)','notebook-pen')+'<button class="primary" id="submitPost"></button></div><p id="note"></p>'+(editing?btn('Excluir da fila','removeJob()','trash-2','link'):'')+'</article>'+
+ '<article class="publicationPreview"><h2>Prévia da publicação</h2><div class="previewBox"><div class="row" id="author"></div><div class="previewMedia">'+(a?media(a,true):empty('Escolha uma imagem ou vídeo','image'))+(multi&&ids.length?'<div class="previewNav">'+ids.map((id,k)=>'<button type="button" aria-label="Página '+(k+1)+'" onclick="previewSlide('+k+')" '+(k===0?'aria-pressed="true"':'')+'>'+(k+1)+'</button>').join('')+'</div>':'')+'</div><p id="copy"></p></div></article></div>'
  main.oninput=preview
  setMode(scheduled)
- if(a&&draft.type!==3&&!draft.caption)suggest()
- $('#format').onchange=()=>{preview();if(draft.type!==3&&!draft.caption&&a)suggest()}
+ $('#format').onchange=()=>changeFormat(+$('#format').value)
+ $('#network').onchange=()=>{readDraft();draft.type=validType(draft.n,draft.type);setSelected([]);editor()}
 }
+function changeFormat(t){const prev=draft.type;readDraft();draft.type=validType(draft.n,t);if(prev!==draft.type)setSelected([]);editor()}
+function previewSlide(k){const a=byId(selectedIds()[k]);if(!a)return;const parent=$('.previewMedia');parent.querySelector('img,video')?.remove();parent.insertAdjacentHTML('afterbegin',media(a,true));parent.querySelectorAll('.previewNav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)))}
 function preview(){
  readDraft()
  $('#author').innerHTML=icon(net[draft.n].toLowerCase())+'<b>'+(draft.n?'Rision Solar':'rision.solar')+'</b> · '+types[draft.type]
  $('#captionArea').hidden=draft.type===3
  $('#copy').textContent=draft.type===3?'':draft.caption
- $('#note').textContent=($('#when')?(!account?'Sem autorização da Meta, o post fica apenas no planejamento.':draft.n&&draft.type===0?'O Facebook recebe o agendamento.':'Mantenha esta aba ativa e a sessão conectada para o envio.'):'')
+ $('#captionCount').textContent=draft.caption.length+' / 2200'
+ $('#note').textContent=($('#when')?services.server?'Envio programado pelo servidor.':!account?'Sem autorização da Meta, o post fica apenas no planejamento.':draft.n&&draft.type===0?'O Facebook recebe o agendamento.':'Mantenha esta aba ativa e a sessão conectada para o envio.':'')
 }
 function setMode(scheduled){
  const value=$('#when')?.value||draft.time||''
@@ -97,12 +146,13 @@ async function commit(stage){
  if(busy)return;readDraft();let a=byId(chosen),q={...draft,id:editing||uid(),stage}
  if(stage===3)q.time=''
  if(stage>1){
- if(!a)return toast('Escolha uma mídia da biblioteca.')
- if((q.type===0&&!a.kind.startsWith('image'))||([1,2].includes(q.type)&&!a.kind.startsWith('video')))return toast('Confira o formato e a mídia.')
+ const assets=mediaIds(q).map(byId)
+ if(!assets.length)return toast('Escolha uma mídia da biblioteca.')
+ if(q.type===4?(q.n||assets.length<2||assets.length>10||assets.some(a=>!matchesFormat(a,q.n,q.type))):assets.length!==1||!matchesFormat(assets[0],q.n,q.type))return toast('Confira o formato e a quantidade de mídias.')
  if(stage===2&&!(when(q.time)>Date.now()))return toast('Escolha uma data futura.')
  if(services.server&&(stage===2||!account)){
  if(q.n&&[1,3].includes(q.type))return toast('Reel e Story estão disponíveis para Instagram.')
- if(!q.n&&a.kind.startsWith('image')&&a.kind!=='image/jpeg')return toast('Use uma imagem JPEG para o envio automático pelo Instagram.')
+ 
  if(!confirm('Autorizar envio pelo servidor para '+net[q.n]+' · Página '+services.pageId+(stage===2?' em '+br(when(q.time)):' na próxima execução, em cerca de um minuto')+'?'))return
  if(stage===3){stage=2;q.stage=2;q.time=local(Date.now())}
  q.server=true;q.owner=services.pageId;q.note='Autorizado · envio pelo servidor'
@@ -118,6 +168,10 @@ async function commit(stage){
  if(native)q.native=true
  }else q.note='Planejado · falta autorizar o envio'
  }
+ }
+ if(stage>1&&q.server&&!q.n){
+ busy=true
+ try{q.publishFiles=[];for(const id of mediaIds(q)){const a=byId(id);q.publishFiles.push(a.kind.startsWith('image/')&&a.kind!=='image/jpeg'?await jpegForPublication(a):a.url)}}catch(e){toast(e.message);return}finally{busy=false}
  }
  data.queue=data.queue.filter(x=>x.id!==q.id);data.queue.push(q)
  if(stage===3){q.stage=0;q.note='Enviando…'}
@@ -191,6 +245,14 @@ async function sync(recent=false){
 function refreshVisible(){if(account&&!document.hidden&&Date.now()-lastUpdate>55000)sync(true)}
 document.addEventListener('visibilitychange',refreshVisible)
 setInterval(refreshVisible,60000)
+async function jpegForPublication(a){
+ const r=await fetch(a.url);if(!r.ok)throw Error('Não foi possível abrir '+a.name)
+ const image=await createImageBitmap(await r.blob()),canvas=document.createElement('canvas')
+ const scale=Math.min(1,1080/image.width);canvas.width=Math.round(image.width*scale);canvas.height=Math.round(image.height*scale)
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);image.close()
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.93));if(!blob)throw Error('Falha na conversão JPEG.')
+ return (await request('upload',{method:'POST',body:blob})).url
+}
 async function deliver(q){
  if(busy||!account||q.owner!==account.id)return
  busy=true
@@ -204,11 +266,26 @@ async function deliver(q){
  async function send(path,body){let resp=await fetch('https://graph.facebook.com/v25.0/'+path,{method:'POST',headers:{Authorization:'Bearer '+token},body}),out=await resp.json();if(out.error)throw Error(out.error.message);return out}
  form.append('source',file,video?a.name:'rision.jpg')
  let out
- if(q.n){if(q.native){form.append('published','false');form.append('scheduled_publish_time',String(Math.floor(when(q.time)/1000)))}
+ if(q.type===4&&!q.n){
+ const children=[]
+ for(const id of mediaIds(q)){
+  const item=byId(id),response=await fetch(item.url);if(!response.ok)throw Error('Mídia não encontrada')
+  let blob=await response.blob()
+  if(blob.type!=='image/jpeg'){const image=await createImageBitmap(blob),canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0);image.close();blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.93))}
+  const form=new FormData();form.append('source',blob,'rision.jpg');form.append('published','false')
+  const temp=await send(fb+'/photos',form),photo=await api(temp.id,{fields:'images'},false,token)
+  const child=await api(ig+'/media',{image_url:photo.images[0].source,is_carousel_item:'true'},true,token)
+  if(!child.id)throw Error('Não foi possível criar item do carrossel.')
+  children.push(child.id)
+ }
+ const c=await api(ig+'/media',{media_type:'CAROUSEL',children:children.join(','),caption:q.caption||''},true,token)
+ for(let i=0;i<30;i++){const state=await api(c.id,{fields:'status_code'},false,token);if(state.status_code==='FINISHED')break;if(['ERROR','EXPIRED'].includes(state.status_code)||i===29)throw Error('Carrossel não processado pelo Instagram');await new Promise(r=>setTimeout(r,5000))}
+ out=await api(ig+'/media_publish',{creation_id:c.id},true,token)
+ }else if(q.n){if(q.native){form.append('published','false');form.append('scheduled_publish_time',String(Math.floor(when(q.time)/1000)))}
  form.append(video?'description':'message',q.caption);out=await send(fb+(video?'/videos':'/photos'),form)}
  else{
  let fields=q.type===3?{media_type:'STORIES'}:{caption:q.caption}
- if(video){if(q.type!==3)fields.media_type='REELS';fields.upload_type='resumable'}
+ if(video){if(q.type!==3){fields.media_type='REELS';fields.share_to_feed=String(q.shareToFeed!==false)}fields.upload_type='resumable'}
  else{form.append('published','false');let temp=await send(fb+'/photos',form),photo=await api(temp.id,{fields:'images'},false,token);fields.image_url=photo.images[0].source}
  let c=await api(ig+'/media',fields,true,token)
  if(video){let r=await fetch('https://rupload.facebook.com/ig-api-upload/v25.0/'+c.id,{method:'POST',headers:{Authorization:'OAuth '+token,offset:'0',file_size:String(file.size)},body:file});if(!r.ok)throw Error('Falha no envio do vídeo')}
