@@ -18,12 +18,24 @@ export async function integrations(req,app,env){
  if(!user)return json({},401)
  const id=String(env('CANVA_CLIENT_ID')||'').trim(),secret=String(env('CANVA_CLIENT_SECRET')||'').trim(),canva=!!(id&&secret)
  const token=(cookies['__Host-rision-canva']||'').split('~')
- const ready=canva&&token[0]===user&&!!token[1]
+ const syncBinding=env('CANVA_SYNC')
+ const sync=syncBinding?.getByName(user)
+ const internal=(path,body)=>sync.fetch('https://canva-sync.internal/'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ let syncStatus=null
+ if(sync)try{syncStatus=await (await internal('status')).json()}catch{}
+ const ready=canva&&(syncStatus?.connected||token[0]===user&&!!token[1])
  const server=user===env('RISION_OWNER_ID')&&!!(env('META_PAGE_ID')&&env('META_PAGE_TOKEN')&&env('SUPABASE_SECRET_KEY'))
- if(path==='status')return json({unified:!!env('META_APP_SECRET'),metaSession:cookies['__Host-rision-meta']?.startsWith(user+'~')||false,googleId:env('GOOGLE_CLIENT_ID'),metaAppId:env('META_APP_ID'),server,pageId:server?env('META_PAGE_ID'):null,canva,canvaClientId:id||null,canvaReady:ready})
+ if(path==='status')return json({unified:!!env('META_APP_SECRET'),metaSession:cookies['__Host-rision-meta']?.startsWith(user+'~')||false,googleId:env('GOOGLE_CLIENT_ID'),metaAppId:env('META_APP_ID'),server,pageId:server?env('META_PAGE_ID'):null,canva,canvaClientId:id||null,canvaReady:!!ready,canvaSync:syncStatus,canvaServer:!!sync&&!!env('SUPABASE_SECRET_KEY')})
  const post=req.method==='POST'&&req.headers.get('X-Rision')==='1'
  if(path.startsWith('meta/'))return metaLogin({url,path,user,env,cookies,cookie,redirect,json,post})
- if(post&&path==='canva/logout'){cookie('canva','',0);return json({})}
+ if(post&&path==='canva/logout'){if(sync){const r=await internal('disconnect',{});if(!r.ok)return json({error:'Não foi possível desconectar o Canva.'},502)}cookie('canva','',0);return json({})}
+ if(path==='canva/sync/status')return json(syncStatus||{connected:false,enabled:false,message:'Sincronização no servidor indisponível.'})
+ if(post&&['canva/sync/enable','canva/sync/pause'].includes(path)){
+  if(!sync)return json({error:'O deploy ainda não disponibilizou a sincronização no servidor.'},503)
+  const body=path.endsWith('/enable')?await req.json():{}
+  const r=await internal(path.endsWith('/enable')?'enable':'pause',body)
+  return json(await r.json(),r.status)
+ }
  if(!canva)return json({error:'Configure o Canva na Cloudflare.'},503)
  const redirect_uri=url.origin+'/api/integrations/canva/callback'
  try{
@@ -31,7 +43,7 @@ export async function integrations(req,app,env){
   const verifier=safe(crypto.getRandomValues(new Uint8Array(64))),state=crypto.randomUUID()
   cookie('pkce',[user,state,verifier].join('~'),600)
   const code_challenge=safe(new Uint8Array(await crypto.subtle.digest('SHA-256',encode(verifier))))
-  const query=new URLSearchParams({client_id:id,redirect_uri,code_challenge,code_challenge_method:'s256',scope:'asset:read asset:write folder:read folder:write design:content:read design:meta:read',state,response_type:'code'})
+  const query=new URLSearchParams({client_id:id,redirect_uri,code_challenge,code_challenge_method:'s256',scope:'asset:read asset:write folder:read design:content:read design:meta:read',state,response_type:'code'})
   return redirect('https://www.canva.com/api/oauth/authorize?'+query.toString().replaceAll('+','%20'))
  }
  if(path==='canva/callback'){
@@ -41,12 +53,20 @@ export async function integrations(req,app,env){
   const r=await fetch(api+'oauth/token',{method:'POST',headers:{Authorization:'Basic '+base(encode(id+':'+secret))},body:new URLSearchParams({code_verifier,code,redirect_uri,grant_type:'authorization_code'})})
   const t=await r.json()
   if(!r.ok||!t.access_token)return redirect('/?canva=error')
+  if(sync){
+   if(!t.refresh_token)return redirect('/?canva=error')
+   const saved=await internal('authorize',{user,access:t.access_token,refresh:t.refresh_token,expires:t.expires_in})
+   if(!saved.ok)return redirect('/?canva=error')
+  }
   cookie('canva',user+'~'+encodeURIComponent(t.access_token),Math.min(t.expires_in||3600,86400))
   return redirect('/?canva=ok')
  }
  if(!ready)return json({error:'Reconecte o Canva.'},401)
- const auth={Authorization:'Bearer '+decodeURIComponent(token[1])}
- if(post&&/^canva[\/](folder|create-folder|asset|export|progress|image)[\/][a-zA-Z0-9_-]+$/.test(path))return await canvaImport(path,url,auth,json,req)
+ let access=token[0]===user&&token[1]?decodeURIComponent(token[1]):''
+ if(syncStatus?.connected){const r=await internal('token',{});if(r.ok)access=(await r.json()).access;else return json({error:'Reconecte o Canva.'},401)}
+ if(!access)return json({error:'Reconecte o Canva.'},401)
+ const auth={Authorization:'Bearer '+access}
+ if(post&&/^canva[\/](folder|asset|export|progress|image)[\/][a-zA-Z0-9_-]+$/.test(path))return await canvaImport(path,url,auth,json,req)
  let r
  if(path==='canva/upload'&&post){
   const {id}=await req.json(),a=data.assets.find(a=>a.id===id)
