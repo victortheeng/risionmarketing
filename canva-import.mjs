@@ -32,7 +32,7 @@ export async function canvaImport(path,url,auth,json,req){
   }
   if(kind==='asset'){
    const {asset}=await call('assets/'+id)
-   return download(asset.thumbnail?.url,['image/png','image/jpeg','image/webp'])
+   return await download(asset.thumbnail?.url,['image/png','image/jpeg','image/webp'])
   }
   if(kind==='export'){
    const format=url.searchParams.get('format')==='mp4'?{type:'mp4',quality:'horizontal_1080p'}:{type:'png',as_single_image:false}
@@ -41,7 +41,7 @@ export async function canvaImport(path,url,auth,json,req){
   }
   const {job}=await call('exports/'+id)
   if(kind==='progress')return json({status:job.status,count:job.urls?.length||0})
-  return download(job.urls?.[Number(url.searchParams.get('page'))],['image/png','video/mp4'])
+  return await download(job.urls?.[Number(url.searchParams.get('page'))],['image/png','video/mp4'])
  }catch(e){
   const code=e?.status
   return json({error:code===429?'Limite do Canva atingido. Tente novamente em alguns minutos.':code===401?'Reconecte o Canva.':code===403||code===404?'Verifique o link, a conta e as permissões do Canva (incluindo folder:write).':'Não foi possível processar este item do Canva.',canvaCode:typeof e?.detail==='string'?e.detail:undefined},[400,401,403,404,429].includes(code)?code:502)
