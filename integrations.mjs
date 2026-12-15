@@ -16,11 +16,11 @@ export async function integrations(req,app,env){
  if(!check.ok)return check
  const {user,data}=await check.json()
  if(!user)return json({},401)
- const id=env('CANVA_CLIENT_ID'),secret=env('CANVA_CLIENT_SECRET'),canva=!!(id&&secret)
+ const id=String(env('CANVA_CLIENT_ID')||'').trim(),secret=String(env('CANVA_CLIENT_SECRET')||'').trim(),canva=!!(id&&secret)
  const token=(cookies['__Host-rision-canva']||'').split('~')
  const ready=canva&&token[0]===user&&!!token[1]
  const server=user===env('RISION_OWNER_ID')&&!!(env('META_PAGE_ID')&&env('META_PAGE_TOKEN')&&env('SUPABASE_SECRET_KEY'))
- if(path==='status')return json({unified:!!env('META_APP_SECRET'),metaSession:cookies['__Host-rision-meta']?.startsWith(user+'~')||false,googleId:env('GOOGLE_CLIENT_ID'),metaAppId:env('META_APP_ID'),server,pageId:server?env('META_PAGE_ID'):null,canva,canvaReady:ready})
+ if(path==='status')return json({unified:!!env('META_APP_SECRET'),metaSession:cookies['__Host-rision-meta']?.startsWith(user+'~')||false,googleId:env('GOOGLE_CLIENT_ID'),metaAppId:env('META_APP_ID'),server,pageId:server?env('META_PAGE_ID'):null,canva,canvaClientId:id||null,canvaReady:ready})
  const post=req.method==='POST'&&req.headers.get('X-Rision')==='1'
  if(path.startsWith('meta/'))return metaLogin({url,path,user,env,cookies,cookie,redirect,json,post})
  if(post&&path==='canva/logout'){cookie('canva','',0);return json({})}
@@ -31,7 +31,8 @@ export async function integrations(req,app,env){
   const verifier=safe(crypto.getRandomValues(new Uint8Array(64))),state=crypto.randomUUID()
   cookie('pkce',[user,state,verifier].join('~'),600)
   const code_challenge=safe(new Uint8Array(await crypto.subtle.digest('SHA-256',encode(verifier))))
-  return redirect('https://www.canva.com/api/oauth/authorize?'+new URLSearchParams({client_id:id,redirect_uri,code_challenge,code_challenge_method:'S256',scope:'asset:read asset:write folder:read design:content:read design:meta:read',state,response_type:'code'}))
+  const query=new URLSearchParams({client_id:id,redirect_uri,code_challenge,code_challenge_method:'s256',scope:'asset:read asset:write folder:read design:content:read design:meta:read',state,response_type:'code'})
+  return redirect('https://www.canva.com/api/oauth/authorize?'+query.toString().replaceAll('+','%20'))
  }
  if(path==='canva/callback'){
   const [owner,state,code_verifier]=(cookies['__Host-rision-pkce']||'').split('~'),code=url.searchParams.get('code')
