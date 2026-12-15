@@ -1,7 +1,7 @@
 let importingCanva=false,canvaStatus='',canvaRetryAt=0
 const canvaName=s=>String(s).trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
 const canvaSocial='Redes sociais'
-const canvaSocialKinds=new Map([['post','Posts'],['posts','Posts'],['feed','Posts'],['publicacoes','Posts'],['reel','Reels'],['reels','Reels'],['carrossel','Carrosséis'],['carrosseis','Carrosséis'],['carousel','Carrosséis'],['carousels','Carrosséis'],['story','Stories'],['stories','Stories']])
+const canvaSocialKinds=new Map([['post','Posts'],['posts','Posts'],['feed','Posts'],['publicacoes','Posts'],['reel','Reels'],['reels','Reels'],['carrossel','Carrosséis'],['carrosseis','Carrosséis'],['carousel','Carrosséis'],['carousels','Carrosséis'],['story','Stories'],['stories','Stories'],['video','Vídeos'],['videos','Vídeos']])
 const canvaBrandAliases=new Map([['aplicacoes','Aplicações'],['logo','Logo'],['logos','Logo'],['logotipo','Logo'],['logotipos','Logo'],['manual da marca','Manual da marca'],['papelaria','Papelaria'],['redes sociais',canvaSocial],['instagram',canvaSocial]])
 function canvaDestination(name,parent=''){
  const n=canvaName(name)
@@ -37,7 +37,7 @@ async function cleanCanvaFolders(){
 function feedPath(){return canvaSocial+'/Posts'}
 function canvaPanel(){
  const folder=localStorage.getItem(workKey('canvaFolder'))
- show('Canva · Sincronização','<form class="folderForm" id="feedImport"><label for="designLink">Link da pasta principal da Rision ou de uma arte</label><input type="url" required id="designLink" placeholder="https://www.canva.com/folder/…" value="'+(folder?'https://www.canva.com/folder/'+esc(folder):'')+'"><label><input type="checkbox" id="autoFeed" style="width:auto" checked> Sincronizar a cada minuto</label><p>Preenche as pastas existentes no site e cria somente as pastas correspondentes que faltarem no Canva. Instagram: Posts, Reels, Carrosséis e Stories. Não exclui arquivos. Funciona com o painel aberto e autorizado.</p><p id="canvaStatus" role="status">'+esc(canvaStatus)+'</p><button class="primary">Sincronizar agora</button></form><div class="actions">'+(folder?btn('Pausar sincronização','pauseCanva()'):'')+btn('Reconectar','connectCanva()')+btn('Desconectar','disconnectCanva()')+'</div>')
+ show('Canva · Sincronização','<form class="folderForm" id="feedImport"><label for="designLink">Link da pasta principal da Rision ou de uma arte</label><input type="url" required id="designLink" placeholder="https://www.canva.com/folder/…" value="'+(folder?'https://www.canva.com/folder/'+esc(folder):'')+'"><label><input type="checkbox" id="autoFeed" style="width:auto" checked> Sincronizar a cada minuto</label><p>Preenche as pastas existentes no site e cria somente as pastas correspondentes que faltarem no Canva. Instagram: Posts, Reels, Carrosséis, Stories e Vídeos. Não exclui arquivos. Funciona com o painel aberto e autorizado.</p><p id="canvaStatus" role="status">'+esc(canvaStatus)+'</p><button class="primary">Sincronizar agora</button></form><div class="actions">'+(folder?btn('Pausar sincronização','pauseCanva()'):'')+btn('Reconectar','connectCanva()')+btn('Desconectar','disconnectCanva()')+'</div>')
  $('#feedImport').onsubmit=e=>{
   e.preventDefault()
   const match=$('#designLink').value.trim().match(/^https:\/\/(?:www\.)?canva\.com\/(folder|design)\/([\w-]+)(?:[/?#]|$)/i)
