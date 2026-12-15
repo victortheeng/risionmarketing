@@ -7,7 +7,7 @@ export async function canvaImport(path,url,auth,json,req){
  }
  const download=async(src,allowed)=>{
   if(!src||new URL(src).protocol!=='https:')throw {status:502}
-  const file=await fetch(src,{redirect:'error'})
+  const file=await fetch(src,{redirect:'manual'})
   const type=file.headers.get('Content-Type')?.split(';')[0]||''
   if(!file.ok||!allowed.includes(type))throw {status:502}
   return new Response(file.body,{headers:{'Content-Type':type,'Cache-Control':'private,no-store'}})
