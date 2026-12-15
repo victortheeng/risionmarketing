@@ -72,7 +72,7 @@ function directoryPage(){
  const cards=folderCards(path),items=data.assets.filter(a=>filePath(a)===path)
  main.innerHTML='<div class="crumbs">'+crumbs.join(icon('chevron-right'))+'</div>'+
  heading(esc(here.name),'', (path==='Posts'?'':btn('Personalizar','addFolder(true)','pencil'))+btn('Nova pasta','addFolder()','folder-plus')+btn('Adicionar','upload()','plus','primary'))+
- (parts[0]==='Posts'||here.name.toLowerCase()==='feed'?'<div style="margin-bottom:16px">'+btn('Importar do Canva','canvaSetup()','cloud-download')+'</div>':'')+cards+(items.length||!cards?gallery(items):'')
+ ('<div style="margin-bottom:16px">'+btn('Sincronizar Canva','canvaSetup()','cloud-download')+'</div>')+cards+(items.length||!cards?gallery(items):'')
 }
 function refreshDirectory(){
  if(page===4)brand()
