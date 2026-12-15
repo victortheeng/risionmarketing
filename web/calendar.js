@@ -87,12 +87,13 @@ function newAt(k){
  reset();draft={time:k+'T'+time};calAnchor=k;go(1)
 }
 
-let scheduleMode='next'
+let scheduleMode='editorial'
 function calHeading(){
- return heading('Cronograma','Horário de Brasília','<div class="segmented">'+['Próximos','Publicados','Calendário'].map((v,i)=>btn(v,'scheduleView('+i+')',['list-video','circle-check','calendar-days'][i],scheduleMode===['next','past','grid'][i]?'current':'')).join('')+'</div>')
+ return heading('Cronograma','Horário de Brasília','<div class="segmented">'+['Planejamento semanal','Próximos','Publicados','Calendário'].map((v,i)=>btn(v,'scheduleView('+i+')',['calendar-days','list-video','circle-check','calendar-days'][i],scheduleMode===['editorial','next','past','grid'][i]?'current':'')).join('')+'</div>')
 }
-function scheduleView(i){scheduleMode=['next','past','grid'][i];calendarPage()}
+function scheduleView(i){scheduleMode=['editorial','next','past','grid'][i];calendarPage()}
 function calendarPage(){
+ if(scheduleMode==='editorial')return editorialPage()
  if(scheduleMode==='grid')return gridPage()
  agendaItems=calendarItems()
  const history=scheduleMode==='past',items=agendaItems.filter(e=>history?e.state==='published':e.state!=='published'&&e.t>=Date.now()-300000)
@@ -112,4 +113,37 @@ function calendarPage(){
 function eventDetails(i){
  const e=agendaItems[i];if(!e)return
  show(net[e.n]+' · '+esc(e.type),'<p>'+br(e.t)+' · '+stateNames[e.state]+'</p><div class="previewBox">'+media(e.thumb,true)+'<p>'+esc(e.text)+'</p></div>'+(e.id&&job(e.id)?.stage<3&&!job(e.id)?.remote?btn('Editar publicação','openEvent('+i+')','pencil','primary'):''))
+}
+
+const editorialDays=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo']
+const defaultEditorial=[
+ [0,'08:30',3,'Enquete: qual sua maior dúvida sobre energia solar?'],[0,'12:00',0,'Economia na conta de luz · conteúdo comercial'],
+ [1,'08:30',3,'Bastidores ou dica rápida'],[1,'19:00',1,'Reel: mito ou verdade sobre energia solar'],
+ [2,'08:30',3,'Caixa de perguntas e respostas'],[2,'12:00',0,'Dica educativa sobre consumo e geração'],
+ [3,'08:30',3,'Obra, equipe ou acompanhamento de instalação'],[3,'19:00',1,'Reel: bastidores de uma instalação ou antes/depois'],
+ [4,'08:30',3,'Dúvida frequente ou depoimento autorizado'],[4,'18:30',0,'Benefício da energia solar para famílias e empresas'],
+ [5,'09:00',3,'Bastidor leve ou interação'],[5,'11:00',1,'Reel curto: curiosidade, transformação ou identificação'],
+ [6,'10:00',3,'Story leve: enquete ou novidade da próxima semana']
+].map(([day,time,type,topic],i)=>({id:'base-'+i,day,time,type,topic}))
+function editorialPlan(){return Array.isArray(data.editorialPlan)?data.editorialPlan:defaultEditorial}
+function editorialPage(){
+ const plan=editorialPlan()
+ main.innerHTML=calHeading()+'<article class="editorialIntro"><div><span class="editorialKicker">PLANEJAMENTO EDITORIAL</span><h2>Uma semana de conteúdo com propósito</h2><p>Modelo recorrente editável, em horário de Brasília. Escolha uma ideia para preparar a publicação. O planejamento não envia conteúdo automaticamente.</p></div><div class="actions">'+btn('Novo horário','editEditorial()','plus','primary')+btn('Restaurar padrão','resetEditorial()','refresh-cw')+'</div></article>'+
+ '<div class="publicationStats editorialStats">'+[[3,'Stories'],[1,'Reels'],[0,'Feed'],[4,'Carrosséis']].map(([t,name])=>'<article><span class="queueStatIcon">'+icon(typeIcon[t])+'</span><div><small>'+name+' por semana</small><strong>'+plan.filter(x=>x.type===t).length+'</strong></div></article>').join('')+'</div>'+
+ '<div class="editorialWeek">'+editorialDays.map((day,d)=>'<article class="editorialDay"><div class="row between"><h2>'+day+'</h2><button aria-label="Adicionar horário" onclick="editEditorial(null,'+d+')">'+icon('plus')+'</button></div>'+plan.filter(x=>x.day===d).sort((a,b)=>a.time.localeCompare(b.time)).map(x=>'<div class="editorialSlot"><div class="row between"><span class="tag">'+icon(typeIcon[x.type])+types[x.type]+'</span><time>'+esc(x.time)+'</time></div><p>'+esc(x.topic)+'</p><div class="actions">'+btn('Preparar',"prepareEditorial('"+esc(x.id)+"')",'send','link')+btn('Editar',"editEditorial('"+esc(x.id)+"')",'pencil','link')+'</div></div>').join('')+'</article>').join('')+'</div><p class="muted">Horários iniciais para teste. Ajuste conforme alcance, retenção, compartilhamentos e atividade dos seguidores.</p>'
+}
+function editEditorial(id=null,day=0){
+ const item=editorialPlan().find(x=>x.id===id)||{day,time:'12:00',type:0,topic:''}
+ show(id?'Editar horário':'Novo horário','<form id="editorialForm"><label for="edDay">Dia da semana</label>'+select('edDay',editorialDays,item.day)+'<label for="edTime">Horário</label><input id="edTime" type="time" required value="'+esc(item.time)+'"><label for="edType">Formato</label><select id="edType">'+[0,1,4,3].map(t=>'<option value="'+t+'" '+(t===item.type?'selected':'')+'>'+types[t]+'</option>').join('')+'</select><label for="edTopic">Tema / ideia de conteúdo</label><textarea id="edTopic" required maxlength="300">'+esc(item.topic)+'</textarea><div class="actions"><button type="submit" class="primary">Salvar horário</button>'+(id?'<button type="button" id="edDelete">Excluir horário</button>':'')+'</div></form>')
+ $('#editorialForm').onsubmit=async e=>{e.preventDefault();const topic=$('#edTopic').value.trim(),time=$('#edTime').value;if(!topic||!time)return toast('Preencha tema e horário.');data.editorialPlan=[...editorialPlan().filter(x=>x.id!==id),{id:id||uid(),day:+$('#edDay').value,time,type:+$('#edType').value,topic}];if(await persist()){close();editorialPage()}}
+ if(id)$('#edDelete').onclick=async()=>{if(!confirm('Excluir este horário do planejamento?'))return;data.editorialPlan=editorialPlan().filter(x=>x.id!==id);if(await persist()){close();editorialPage()}}
+}
+async function resetEditorial(){if(!confirm('Restaurar o cronograma editorial padrão? Isso não altera posts agendados.'))return;data.editorialPlan=defaultEditorial.map(x=>({...x}));if(await persist())editorialPage()}
+function prepareEditorial(id){
+ const item=editorialPlan().find(x=>x.id===id);if(!item)return
+ if((draft.caption||chosen||editing)&&!confirm('Iniciar uma publicação a partir deste horário? As alterações não salvas serão descartadas.'))return
+ const today=datesBR.today(),week=datesBR.week(today)
+ let date=datesBR.add(week,item.day)
+ if(when(date+'T'+item.time)<=Date.now())date=datesBR.add(date,7)
+ reset();draft={n:0,type:item.type,time:date+'T'+item.time,captionContext:item.topic,useAI:true,tone:'comercial'};go(1)
 }
