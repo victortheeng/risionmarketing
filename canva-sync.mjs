@@ -83,6 +83,7 @@ export class CanvaSync {
   return this.serial(async()=>{
    const s=await this.ctx.storage.get('settings')
    if(!s?.enabled)return
+   const start=Date.now()
    let next=delay
    try{await this.sync(s)}
    catch(e){
@@ -92,7 +93,7 @@ export class CanvaSync {
    }
    s.last=Date.now()
    await this.ctx.storage.put('settings',s)
-   if(s.enabled)await this.ctx.storage.setAlarm(Date.now()+next)
+   if(s.enabled)await this.ctx.storage.setAlarm(Math.max(Date.now()+1000,start+next))
   })
  }
  async sync(s){
