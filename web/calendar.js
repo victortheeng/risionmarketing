@@ -119,13 +119,19 @@ function eventDetails(i){
 const editorialDays=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo']
 const editorialTypes={0:'Post',1:'Reels',3:'Story',4:'Carrossel'}
 const defaultEditorial=[
- [0,'08:30',3],[0,'12:00',0],
+ [0,'12:00',3],[0,'19:00',0],
  [1,'19:00',1],
- [2,'08:30',3],[2,'12:00',4],
- [1,'08:30',3],[3,'19:00',1],
- [4,'08:30',3],[4,'18:30',0],
- [5,'10:00',3]
+ [2,'12:00',3],[2,'18:00',4],
+ [1,'12:30',3],[3,'18:00',1],
+ [4,'12:00',3],[4,'20:00',0],
+ [5,'12:30',3]
 ].map(([day,time,type],i)=>({id:'weekly-v2-'+i,day,time,type}))
+const previousEditorialTimes=[
+ [0,'08:30',3],[0,'12:00',0],[1,'19:00',1],[2,'08:30',3],[2,'12:00',4],[1,'08:30',3],[3,'19:00',1],[4,'08:30',3],[4,'18:30',0],[5,'10:00',3]
+]
+function isPreviousEditorial(p){
+ return p.length===previousEditorialTimes.length&&previousEditorialTimes.every(([day,time,type],i)=>p.some(x=>x.id==='weekly-v2-'+i&&x.day===day&&x.time===time&&x.type===type&&!x.topic))
+}
 let editorialAnchor=''
 function editorialFormat(type){
  const t=String(type||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
@@ -134,7 +140,7 @@ function editorialFormat(type){
 function editorialPlan(){
  const p=data.editorialPlan
  // Replace the original shipped template only; preserve individually customized schedules.
- if(!Array.isArray(p)||p.length===13&&p.every((x,i)=>x.id==='base-'+i))return defaultEditorial
+ if(!Array.isArray(p)||p.length===13&&p.every((x,i)=>x.id==='base-'+i)||isPreviousEditorial(p))return defaultEditorial
  return p.filter(x=>Object.hasOwn(editorialTypes,x.type)&&x.day>=0&&x.day<7&&/^\d{2}:\d{2}$/.test(x.time))
 }
 function editorialMatches(plan,week,events){
