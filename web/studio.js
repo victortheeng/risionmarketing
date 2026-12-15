@@ -283,7 +283,7 @@ if(!legacy&&!account){
  try{services=await request('integrations/status',{cache:'no-store'})}catch{return toast('Não consegui consultar a conexão. Atualize o painel e entre novamente.')}
  const fallback=btn('Facebook e publicação','settings(true)')
  if(!services.unified)return show('Conexão do Instagram','<p>'+ (services.unified===false?'A versão ativa em '+esc(location.hostname)+' ainda não recebeu META_APP_SECRET. Confira o deploy de produção e o nome da variável em Settings → Variables and Secrets.':'Não consegui consultar a configuração. Atualize o painel e entre novamente.')+'</p><div class="actions">'+fallback+'</div>')
- const action=services.metaSession?btn('Desconectar','logoutUnified()'):btn('Continuar com a Meta',"location.assign('/api/integrations/meta/start')",'instagram','primary')
+ const action=services.metaSession?btn('Reconectar com a Meta',"location.assign('/api/integrations/meta/start')",'instagram','primary')+btn('Desconectar','logoutUnified()'):btn('Continuar com a Meta',"location.assign('/api/integrations/meta/start')",'instagram','primary')
  return show('Instagram da Rision','<p>Login unificado · Autorize @rision.solar para consultar as métricas.</p><div class="actions">'+action+fallback+'</div>')
 }
 if(account){show('Conta da Meta','<p>'+esc(account.name)+'</p><div class="actions"><button onclick="modal.close();sync()">Atualizar dados</button><button onclick="localStorage.removeItem(workKey(&quot;pageId&quot;));sourceWarning=&quot;&quot;;lastFull=0;account=null;igStats=null;connected=false;posts=[];modal.close();update()">Desconectar</button></div>');return}
@@ -405,16 +405,16 @@ async function start(){
  go()
  await loadConnections()
  try{let s=await request('state');rev=s.version;ready=true;
- if(s.metrics?.at&&(!s.metrics.pageId||!localStorage.getItem(workKey('pageId'))||s.metrics.pageId===localStorage.getItem(workKey('pageId')))){
+ if(s.metrics?.at&&s.metrics.ig?.username&&(!s.metrics.pageId||!localStorage.getItem(workKey('pageId'))||s.metrics.pageId===localStorage.getItem(workKey('pageId')))){
   igStats=s.metrics.ig||null
   posts=s.metrics.rows.map(p=>({...p,d:Math.floor((Date.now()-10800000)/86400000)-Math.floor((p.at-10800000)/86400000)}))
-  connected=true;stamp=br(s.metrics.at);sourceWarning=s.metrics.partial?' · Sincronização parcial':' · Última sincronização';update()
+  connected=true;lastUnifiedMetrics=s.metrics.at;stamp=br(s.metrics.at);sourceWarning=s.metrics.partial?' · Sincronização parcial':' · Última sincronização';update()
  }
  if(s.data)data=s.data;if(editing&&!job(editing))editing=null;saved=JSON.stringify(data);menu();if(page===0)dashboard();if(page>1)go(page,page===11?currentPath():subdir)
  if(!cloudUser&&!s.data&&localStorage.assets){for(let a of JSON.parse(localStorage.assets)){if(!a.url.startsWith('data:'))continue;let f=await (await fetch(a.url)).blob(),{url}=await request('upload',{method:'POST',body:f});data.assets.push({id:uid(),name:a.name,kind:f.type,cat:'Aplicações',dir:'Aplicações gerais',url})}await persist()}
  }catch(e){toast(e.message);return}
  checkCanvaFolder()
- if(services.metaSession)syncUnified();else restoreMeta()
+ if(services.metaSession||services.server)syncUnified();else restoreMeta()
 }
 start()
 function restoreMeta(){
