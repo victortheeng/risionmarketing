@@ -31,7 +31,7 @@ export async function integrations(req,app,env){
   const verifier=safe(crypto.getRandomValues(new Uint8Array(64))),state=crypto.randomUUID()
   cookie('pkce',[user,state,verifier].join('~'),600)
   const code_challenge=safe(new Uint8Array(await crypto.subtle.digest('SHA-256',encode(verifier))))
-  const query=new URLSearchParams({client_id:id,redirect_uri,code_challenge,code_challenge_method:'s256',scope:'asset:read asset:write folder:read design:content:read design:meta:read',state,response_type:'code'})
+  const query=new URLSearchParams({client_id:id,redirect_uri,code_challenge,code_challenge_method:'s256',scope:'asset:read asset:write folder:read folder:write design:content:read design:meta:read',state,response_type:'code'})
   return redirect('https://www.canva.com/api/oauth/authorize?'+query.toString().replaceAll('+','%20'))
  }
  if(path==='canva/callback'){
@@ -46,7 +46,7 @@ export async function integrations(req,app,env){
  }
  if(!ready)return json({error:'Reconecte o Canva.'},401)
  const auth={Authorization:'Bearer '+decodeURIComponent(token[1])}
- if(post&&/^canva[\/](folder|export|progress|image)[\/][a-zA-Z0-9_-]+$/.test(path))return await canvaImport(path,url,auth,json)
+ if(post&&/^canva[\/](folder|create-folder|asset|export|progress|image)[\/][a-zA-Z0-9_-]+$/.test(path))return await canvaImport(path,url,auth,json,req)
  let r
  if(path==='canva/upload'&&post){
   const {id}=await req.json(),a=data.assets.find(a=>a.id===id)
