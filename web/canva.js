@@ -1,12 +1,43 @@
 let importingCanva=false,canvaStatus='',canvaRetryAt=0
-const canvaName=s=>String(s).trim().normalize('NFC').toLocaleLowerCase('pt-BR')
-function feedPath(){
- const paths=directoryList().filter(p=>directory(p).name.trim().toLowerCase()==='feed')
- return paths.find(p=>p.startsWith('Posts/'))||paths[0]||'Posts/Feed'
+const canvaName=s=>String(s).trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
+const canvaSocial='Redes sociais'
+const canvaSocialKinds=new Map([['post','Posts'],['posts','Posts'],['feed','Posts'],['publicacoes','Posts'],['reel','Reels'],['reels','Reels'],['carrossel','Carrosséis'],['carrosseis','Carrosséis'],['carousel','Carrosséis'],['carousels','Carrosséis'],['story','Stories'],['stories','Stories']])
+const canvaBrandAliases=new Map([['aplicacoes','Aplicações'],['logo','Logo'],['logos','Logo'],['logotipo','Logo'],['logotipos','Logo'],['manual da marca','Manual da marca'],['papelaria','Papelaria'],['redes sociais',canvaSocial],['instagram',canvaSocial]])
+function canvaDestination(name,parent=''){
+ const n=canvaName(name)
+ if(canvaSocialKinds.has(n)&&(!parent||parent===canvaSocial||parent.startsWith(canvaSocial+'/')||parent==='Posts'))return canvaSocial+'/'+canvaSocialKinds.get(n)
+ if(canvaBrandAliases.has(n)&&!parent)return canvaBrandAliases.get(n)
+ if(n==='instagram'&&parent===canvaSocial)return parent
+ if(!parent&&['biblioteca','publicacoes','posts'].includes(n))return canvaSocial
+ const p=parent||''
+ const found=folders.flatMap((root,i)=>sub[i].map(child=>root+'/'+child)).find(x=>canvaName(x.split('/').at(-1))===n&&(parentPath(x)===p||!p))
+ return found||p
 }
+function canvaLegacyDestination(path){
+ const parts=path.split('/'),names=parts.map((_,i)=>directory(parts.slice(0,i+1).join('/')).name)
+ let target=''
+ for(const name of names)target=canvaDestination(name,target)
+ return target||'Posts'
+}
+async function cleanCanvaFolders(){
+ const dirs=(data.directories||[]),legacy=dirs.filter(d=>d.canvaFolderId||d.path.split('/').some(p=>p.startsWith('canva-')))
+ const isLegacy=p=>legacy.some(d=>inPath(p,d.path))||p==='Canva'||p.startsWith('Canva/')||p.split('/').some(x=>x.startsWith('canva-'))
+ let changed=false
+ for(const a of data.assets){
+  const path=filePath(a)
+  if(!isLegacy(path)&&!(a.canvaId&&path==='Posts/Feed'))continue
+  const target=path==='Posts/Feed'?canvaSocial+'/Posts':canvaLegacyDestination(path)
+  const [cat,...parts]=target.split('/')
+  if(a.cat!==cat||a.dir!==parts.join('/')){a.cat=cat;a.dir=parts.join('/');changed=true}
+ }
+ if(legacy.length){data.directories=dirs.filter(d=>!isLegacy(d.path));changed=true}
+ if((data.folders||[]).some(isLegacy)){data.folders=data.folders.filter(p=>!isLegacy(p));changed=true}
+ if(changed&&!await persist())throw Error('Não foi possível reorganizar as pastas antigas.')
+}
+function feedPath(){return canvaSocial+'/Posts'}
 function canvaPanel(){
  const folder=localStorage.getItem(workKey('canvaFolder'))
- show('Canva · Sincronização','<form class="folderForm" id="feedImport"><label for="designLink">Link da pasta principal da Rision ou de uma arte</label><input type="url" required id="designLink" placeholder="https://www.canva.com/folder/…" value="'+(folder?'https://www.canva.com/folder/'+esc(folder):'')+'"><label><input type="checkbox" id="autoFeed" style="width:auto" checked> Sincronizar a cada minuto</label><p>Cria as pastas faltantes no Canva e no site, percorre subpastas e importa designs e prévias de imagens. Não exclui arquivos. Funciona com o painel aberto e autorizado.</p><p id="canvaStatus" role="status">'+esc(canvaStatus)+'</p><button class="primary">Sincronizar agora</button></form><div class="actions">'+(folder?btn('Pausar sincronização','pauseCanva()'):'')+btn('Reconectar','connectCanva()')+btn('Desconectar','disconnectCanva()')+'</div>')
+ show('Canva · Sincronização','<form class="folderForm" id="feedImport"><label for="designLink">Link da pasta principal da Rision ou de uma arte</label><input type="url" required id="designLink" placeholder="https://www.canva.com/folder/…" value="'+(folder?'https://www.canva.com/folder/'+esc(folder):'')+'"><label><input type="checkbox" id="autoFeed" style="width:auto" checked> Sincronizar a cada minuto</label><p>Preenche as pastas existentes no site e cria somente as pastas correspondentes que faltarem no Canva. Instagram: Posts, Reels, Carrosséis e Stories. Não exclui arquivos. Funciona com o painel aberto e autorizado.</p><p id="canvaStatus" role="status">'+esc(canvaStatus)+'</p><button class="primary">Sincronizar agora</button></form><div class="actions">'+(folder?btn('Pausar sincronização','pauseCanva()'):'')+btn('Reconectar','connectCanva()')+btn('Desconectar','disconnectCanva()')+'</div>')
  $('#feedImport').onsubmit=e=>{
   e.preventDefault()
   const match=$('#designLink').value.trim().match(/^https:\/\/(?:www\.)?canva\.com\/(folder|design)\/([\w-]+)(?:[/?#]|$)/i)
@@ -36,8 +67,6 @@ async function importCanva(type,id,auto=false){
   return raw?r.blob():r.json()
  }
  let total=0,created=0,errors=[],seenFolders=new Set()
- const initialPaths=directoryList().filter(p=>p!=='Canva'&&!p.startsWith('Canva/'))
- const localChildren=p=>initialPaths.filter(x=>parentPath(x)===p)
  const list=async(folderId)=>{
   let cursor='',seen=new Set(),items=[]
   do{
@@ -50,14 +79,6 @@ async function importCanva(type,id,auto=false){
   return items
  }
  const save=async()=>{check();if(!await persist())throw Error('Não foi possível salvar a sincronização. Atualize o painel.')}
- const ensureLocal=async(item,parent)=>{
-  const aliases=parent===''?['posts','publicações','biblioteca']:[], name=canvaName(item.title)
-  const known=directoryList().find(p=>parentPath(p)===parent&&(data.directories?.find(d=>d.path===p)?.canvaFolderId===item.id||canvaName(directory(p).name)===name||(p==='Posts'&&aliases.includes(name))))
-  if(known)return known
-  const path=[parent,'canva-'+item.id].filter(Boolean).join('/')
-  data.directories=[...(data.directories||[]),{path,name:String(item.title).slice(0,255),symbol:'folder',canvaFolderId:item.id}]
-  await save();created++;return path
- }
  const upload=async(blob)=>{
   check()
   if(!blob.size||blob.size>90000000||!['image/png','image/jpeg','image/webp','video/mp4'].includes(blob.type))throw Error('Arquivo incompatível ou maior que 90 MB.')
@@ -104,33 +125,46 @@ async function importCanva(type,id,auto=false){
   data.assets.unshift(...files.map((f,i)=>({...f,id:reusable[i]?.id||uid(),cat,dir,canvaId:item.id,canvaKind:item.type,canvaUpdatedAt:item.updatedAt})))
   await save();total+=files.length
  }
+ const remotePaths=new Map(),pending=[]
  const walk=async(folderId,parent)=>{
   if(seenFolders.has(folderId))return
   seenFolders.add(folderId)
-  const items=await list(folderId),remote=items.filter(x=>x.type==='folder')
-  // Only create missing site folders, and never delete or rename remote content.
-  for(const p of localChildren(parent)){
-   const title=directory(p).name,n=canvaName(title)
-   if(remote.some(x=>canvaName(x.title)===n||(p==='Posts'&&['posts','publicações','biblioteca'].includes(canvaName(x.title)))))continue
-   if(data.directories?.find(d=>d.path===p)?.canvaFolderId)continue
-   try{remote.push(await api('create-folder/'+folderId,false,{name:title}));created++}
-   catch(e){if([401,429].includes(e.status))throw e;errors.push(title+': '+e.message)}
-  }
-  for(const item of remote){
-   try{await walk(item.id,await ensureLocal(item,parent))}
-   catch(e){if([401,429].includes(e.status)||!services.canvaReady)throw e;errors.push(item.title+': '+e.message)}
+  const items=await list(folderId)
+  for(const item of items.filter(x=>x.type==='folder')){
+   const target=canvaDestination(item.title,parent)
+   // An unknown wrapper does not create any local directory.
+   if(target&&target!==parent&&!remotePaths.has(target))remotePaths.set(target,item.id)
+   await walk(item.id,target)
   }
   for(const item of items.filter(x=>x.type!=='folder')){
-   try{await importItem(item,parent||'Canva')}
-   catch(e){if([401,429].includes(e.status)||!services.canvaReady)throw e;errors.push(item.title+': '+e.message)}
+   if(parent)pending.push({item,path:parent===canvaSocial?canvaSocial+'/Posts':parent})
+   else errors.push('Sem pasta correspondente: '+item.title)
+  }
+ }
+ const ensureRemote=async(root)=>{
+  const wanted=folders.flatMap((name,i)=>[name,...sub[i].map(c=>name+'/'+c)])
+  for(const path of wanted){
+   if(remotePaths.has(path))continue
+   const parent=parentPath(path),parentId=parent?remotePaths.get(parent):root
+   if(!parentId)continue
+   try{const item=await api('create-folder/'+parentId,false,{name:directory(path).name});remotePaths.set(path,item.id);created++}
+   catch(e){if([401,429].includes(e.status))throw e;errors.push(directory(path).name+': '+e.message)}
   }
  }
  try{
   setCanvaStatus('Verificando pastas e arquivos…')
+  await cleanCanvaFolders()
   if(type==='design')await importItem({id,title:'Canva '+id,type:'design',updatedAt:0},feedPath())
-  else await walk(id,'')
+  else{
+   await walk(id,'')
+   await ensureRemote(id)
+   for(const {item,path} of pending){
+    try{await importItem(item,path)}
+    catch(e){if([401,429].includes(e.status)||!services.canvaReady)throw e;errors.push(item.title+': '+e.message)}
+   }
+  }
   if(!modal.open)refreshDirectory()
-  const message=total+' arquivo(s) importado(s)/atualizado(s), '+created+' pasta(s) criada(s). '+(errors.length?'Pendências: '+errors.slice(0,3).join(' · '):'Sincronização concluída.')
+  const message=total+' arquivo(s) importado(s)/atualizado(s), '+created+' pasta(s) criada(s) no Canva. '+(errors.length?'Pendências: '+errors.slice(0,3).join(' · '):'Sincronização concluída.')
   setCanvaStatus(message)
   if(!auto||total||created||errors.length)toast(message)
  }catch(e){setCanvaStatus(e.message);toast(e.message)}finally{importingCanva=false}
