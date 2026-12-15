@@ -146,6 +146,8 @@ export class CanvaSync {
   }
   await walk(s.folder,'')
   const jobs=await this.ctx.storage.get('jobs')||{},errors=await this.ctx.storage.get('errors')||{}
+  // Retry failures from the previous incompatible Worker redirect setting immediately.
+  for(const id of Object.keys(errors))if(/Invalid redirect value/i.test(errors[id]?.message||''))delete errors[id]
   const all=Array.from(items.values())
   const fresh=(a,i)=>a.canvaId===i.id&&a.canvaUpdatedAt===i.updated&&a.canvaKind===i.kind
   const pathOf=a=>[a.cat,a.dir].filter(Boolean).join('/')
@@ -156,7 +158,7 @@ export class CanvaSync {
   }
   const upload=async(src)=>{
    if(!src||new URL(src).protocol!=='https:')throw fail('Arquivo do Canva indisponível.')
-   const r=await fetch(src,{redirect:'error'}),kind=r.headers.get('Content-Type')?.split(';')[0]
+   const r=await fetch(src,{redirect:'manual'}),kind=r.headers.get('Content-Type')?.split(';')[0]
    if(!r.ok||!['image/png','image/jpeg','image/webp','video/mp4','application/pdf'].includes(kind))throw fail('Formato de exportação não suportado.')
    const blob=await r.blob()
    if(!blob.size||blob.size>90000000)throw fail('Arquivo vazio ou acima de 90 MB.')
