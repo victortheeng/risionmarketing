@@ -60,11 +60,27 @@ export async function integrations(req,app,env){
     for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192))
     parts.push({type:'text',text:'Imagem '+(index+1)+' da seleção:'},{type:'image_url',image_url:{url:'data:'+mime+';base64,'+btoa(binary)}})
    }
-   const model=images.length?'@cf/qwen/qwen3.8-27b':'@cf/meta/llama-3.3-70b-instruct-fp8-fast'
-   const out=await ai.run(model,{messages:[{role:'system',content:prompt},{role:'user',content:images.length?parts:JSON.stringify(content)}],...(images.length?{max_completion_tokens:1600,reasoning_effort:'low'}:{max_tokens:520}),temperature:0.65})
-   const caption=String(out?.response||out?.choices?.[0]?.message?.content||'').trim().slice(0,2200)
-   if(!caption||caption.includes('IMAGEM_INSUFICIENTE'))return json({error:'Não foi possível identificar o conteúdo com segurança. Confira a qualidade da imagem ou informe o assunto.'},422)
-   return json({caption,analyzedImages:images.length,length:size})
+   const models=['@cf/google/gemma-4-26b-a4b-it','@cf/qwen/qwen3.8-27b']
+   const messages=[{role:'system',content:prompt},{role:'user',content:images.length?parts:JSON.stringify(content)}]
+   let attempts=[],unreadable=false
+   for(const model of models){
+    try{
+     const out=await ai.run(model,{messages,max_completion_tokens:4096,temperature:0.65})
+     const value=out?.choices?.[0]?.message?.content??out?.response??out?.result?.choices?.[0]?.message?.content??out?.result?.response
+     const caption=(typeof value==='string'?value:Array.isArray(value)?value.filter(x=>x?.type==='text').map(x=>x.text||'').join('\n'):'').replace(/<think>[\s\S]*?<\/think>/gi,'').trim().slice(0,2200)
+     if(caption&&!caption.includes('IMAGEM_INSUFICIENTE'))return json({caption,analyzedImages:images.length,length:size,model})
+     if(caption.includes('IMAGEM_INSUFICIENTE'))unreadable=true
+     attempts.push(model.split('/').at(-1)+':'+(caption?'unreadable':'empty'))
+    }catch(e){
+     const code=String(e?.message||'').match(/\b(?:[1-9]\d{3,4}|429|403|503|502)\b/)?.[0]||'AI_ERROR'
+     attempts.push(model.split('/').at(-1)+':'+code)
+     console.warn('caption model failed',model,code,String(e?.name||'Error'))
+     if(code==='429'||code==='4006')break
+    }
+   }
+   if(unreadable)return json({error:'A IA não conseguiu identificar a arte com segurança. Confira a qualidade da imagem.',diagnostic:attempts.join(' · ')},422)
+   return json({error:'Não foi possível gerar a legenda. Diagnóstico: '+attempts.join(' · ')+'. Tente novamente.',diagnostic:attempts.join(' · ')},502)
+
 
   }catch(e){const match=String(e?.message||'').match(/\b(50\d{2}|429|403|503)\b/),code=match?.[1]||'AI_ERROR';console.warn('caption AI failure',code);return json({error:'Não foi possível gerar legenda com IA (código '+code+'). Tente novamente ou desative a IA.'},502)}
  }
