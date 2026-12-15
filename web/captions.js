@@ -14,7 +14,8 @@ function localCaption(asset,index){
 }
 let generation=0,variation=0
 async function suggest(manual=false){
- const input=$('#caption'),note=$('#generation');if(!input||!note)return
+ const input=$('#caption'),note=$('#generation'),button=$('#suggestCaption');if(!input||!note||button?.disabled)return
+ if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.querySelector('span').textContent='Gerando…'}
  const ids=selectedIds(),assets=ids.map(byId).filter(Boolean),initial=input.value,seq=++generation
  const theme=$('#captionContext')?.value.trim()||'',tone=$('#captionTone')?.value||'profissional',useAI=$('#useAI')?.checked??true,length=$('#captionLength')?.value||'media'
  note.textContent=useAI?(assets.some(a=>a.kind.startsWith('image/'))?'Analisando imagem e textos da arte…':'Criando legenda a partir do contexto…'):'Preparando sugestão local…'
@@ -31,5 +32,5 @@ async function suggest(manual=false){
   if(seq!==generation||input!==$('#caption')||input.value!==initial||ids.join()!==selectedIds().join())return
   input.value=answer.slice(0,2200);autoText=input.value;note.textContent=source
   input.dispatchEvent(new Event('input',{bubbles:true}))
- }catch(e){if(seq===generation&&input===$('#caption'))note.textContent=e.message||'Não foi possível gerar. Tente novamente ou desative a IA.'}
+ }catch(e){if(seq===generation&&input===$('#caption'))note.textContent=e.message||'Não foi possível gerar. Tente novamente.'}finally{if(button){button.disabled=false;button.removeAttribute('aria-busy');button.querySelector('span').textContent='Sugerir legenda'}}
 }
