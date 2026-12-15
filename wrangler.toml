@@ -7,3 +7,11 @@ keep_vars = true
 preview_urls = false
 [triggers]
 crons = ["* * * * *"]
+
+[[durable_objects.bindings]]
+name = "CANVA_SYNC"
+class_name = "CanvaSync"
+
+[[migrations]]
+tag = "canva-sync-v1"
+new_sqlite_classes = ["CanvaSync"]
