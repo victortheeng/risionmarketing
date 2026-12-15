@@ -355,3 +355,10 @@ body.layout .advancedPublish{padding:12px;margin:10px 0;border-radius:10px}
 .musicOptions p{font-size:11px}.musicDownloads{display:grid;gap:7px;margin:14px 0}.musicDownload{display:flex;align-items:center;gap:9px;padding:9px 11px;border:1px solid var(--stroke);border-radius:8px;color:var(--ink);text-decoration:none}.musicDownload span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.musicDownload i{color:var(--action);flex:none}.musicOpen{padding:9px 12px;border-radius:8px;background:var(--selected);color:var(--action);font-weight:650;text-decoration:none}
 @media(max-width:550px){body.layout .captionOptions select{width:auto;min-width:85px;max-width:140px}.advancedPublish summary small{margin-left:0}}
 @media(prefers-reduced-motion:reduce){.aiSwitch .switchTrack,.aiSwitch .switchTrack::after{transition:none}}
+
+/* Global appearance access, beside the light/dark toggle. */
+html[data-appearance] body.layout header #appearanceToggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;padding:7px 9px;background:transparent;border:1px solid transparent;color:var(--muted);border-radius:8px}
+html[data-appearance] body.layout header #appearanceToggle i{width:17px;height:17px;color:var(--action)}
+html[data-appearance] body.layout header #appearanceToggle:hover{background:var(--selected);border-color:var(--stroke);color:var(--action)}
+@media(max-width:1250px){html[data-appearance] body.layout header #appearanceToggle span{display:none}html[data-appearance] body.layout header #appearanceToggle{padding:7px}}
+@media(max-width:760px){html[data-appearance] body.layout header #appearanceToggle{margin-left:auto}html[data-appearance] body.layout header #themeToggle{margin-left:0}}
